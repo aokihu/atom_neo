@@ -3,7 +3,7 @@
 > 项目：`atom_neo`
 > 日期：2026-11-24
 > 开发目标：`opentui_visual_enhancement`
-> 状态：**待确认后实施**。
+> 状态：**M1–M5 已实施；M6 跳过（非零风险）**。
 >
 > 计划见 [plan](./atom_neo_2026-11-24_opentui_visual_enhancement_plan.md)；
 > 文件与代码见 [code_and_file](./atom_neo_2026-11-24_opentui_visual_enhancement_code_and_file.md)。
@@ -227,9 +227,10 @@ Task:
 
 规则：
 
-- 状态 chip 固定宽度（至少 7 列值），避免横向跳动。
+- 顶部 MenuStatus 是 workspace/Core/Gateway 的唯一来源；Home dashboard 不再重复状态 chip。
 - 与现有 `Gateway: offline  Core: online` 文案兼容。
 - Program Status 只在长任务期间更新，不每次按键更新。
+- 所有 Program Status 报告带 `id: "atom"`；`clear` 也带同一 id，只清理 Atom 记录。
 
 ---
 
@@ -237,18 +238,23 @@ Task:
 
 ```text
 100+ 列
-  ├─ Home: ASCIIFont + 快捷卡片 + 最近会话
+  ├─ Home: ASCIIFont + 卡片独占导航（无 Select/preview）
   ├─ Configure: 列表 + Diff 预览
   └─ History: 表格/多列 + preview
 
-64–99 列
-  ├─ Home: 普通标题 + 快捷卡片
-  ├─ Configure: 单列 + 内联 detail
+80–99 列
+  ├─ Home: 普通标题 + 卡片独占导航
+  ├─ Configure: 列表 + preview
   └─ 隐藏 description/表格多余列
+
+64–79 列
+  ├─ Home: 原生 Select 列表（无卡片）
+  ├─ Configure: 单列 + 内联 detail
+  └─ 隐藏 preview
 
 <64 列
   ├─ 纯单列
-  ├─ 隐藏 ASCIIFont / description / preview
+  ├─ 隐藏 ASCIIFont / cards / description / preview
   └─ 标题/状态/hint 单行截断
 ```
 

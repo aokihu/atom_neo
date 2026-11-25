@@ -30,7 +30,7 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
     setCopyNotice(terminal.copy(diff) ? "Copied diff" : "Clipboard unavailable");
   });
   const actions: ModalAction[] = [
-    { key: "cancel", label: "Cancel", role: "cancel" },
+    { key: "cancel", label: "Cancel", role: "cancel", disabled: busy },
     { key: "confirm", label: confirmLabel, role: "confirm", variant: "primary", disabled: busy },
   ];
   return (
@@ -44,8 +44,12 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
       height={22}
       actions={actions}
       defaultActionKey="confirm"
-      onAction={(key) => key === "confirm" ? (busy ? undefined : onConfirm()) : onCancel()}
-      onClose={onCancel}
+      onAction={(key) => {
+        if (busy) return;
+        if (key === "confirm") onConfirm();
+        else onCancel();
+      }}
+      onClose={busy ? undefined : onCancel}
       hint="C copy · Tab/←/→ · Enter · Esc"
     >
       <box flexDirection="column" flexGrow={1} minHeight={0}>
@@ -53,7 +57,7 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
         {copyNotice ? <text fg={colors.text.secondary} flexShrink={0}>{copyNotice}</text> : null}
         {busy ? <box marginTop={1} flexShrink={0}><Spinner label={busyLabel ?? "Working…"} /></box> : null}
         {diff ? (
-          <MenuScroll height={14} focusable>
+          <MenuScroll height={14} focusable focused>
             <diff
               diff={diff}
               view="unified"

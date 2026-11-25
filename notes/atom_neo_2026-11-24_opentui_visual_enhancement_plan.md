@@ -3,7 +3,7 @@
 > 项目：`atom_neo`
 > 日期：2026-11-24
 > 开发目标：`opentui_visual_enhancement`
-> 状态：**设计建议已整理，待确认后实施**。
+> 状态：**M1–M5 已实施；M6 跳过（非零风险）**。
 >
 > 关联：
 > - [TUI 界面规格](../docs/tui-interface.md)
@@ -158,15 +158,13 @@ Core-only / 需额外接入：
 
 - 新增 `menu/home-dashboard.tsx`：
   - `ASCIIFont` 品牌字（仅 Home / 空状态）
-  - 状态 chip：Core / Gateway / Workspace / Version
-  - 快捷卡片：Session、Gateway、Configure、Backup
+  - 快捷卡片：Session、Gateway、Configure、Backup、Quit
   - 最近会话/最近备份摘要（可选）
-- `ASCIIFont` 使用 `tiny` 或 `shade`：
+- `ASCIIFont` 使用 `tiny`：
   - `>= 100` 列显示
-  - `64–99` 列改为普通标题
-  - `< 64` 列只保留标题
-- 快捷卡片支持 hover / 选中 / Enter
-- Home 的右侧 preview 改为“当前选中项的上下文 + 最近状态”
+  - `80–99` 列改为普通 `ATOM NEO` 标题
+- **最终交互**：`>=80` 列由 QuickCards 独占导航（隐藏 Select 与右侧 preview，顶部 MenuStatus 已显示 workspace/Core/Gateway，因此不再重复 chip）；`<80` 列隐藏 QuickCards，保留含 Quit 的原生 Select 列表。
+- 快捷卡片支持 ↑/↓/Enter、hover 选中、mouse click 激活。
 
 ### 验收
 
@@ -186,15 +184,17 @@ Core-only / 需额外接入：
 
 - 新增 `menu/config-diff.ts`：
   - 将用户配置与当前编辑状态归一化为统一 diff
-  - 覆盖 `tui.theme`、`providers`、`providerProfiles`、`gateway.port`
-  - `.env` 只显示 key 名，不显示 secret 值
+  - 覆盖 `tui.theme`、`providerProfiles`、`providers`（models/thinking/baseUrl/contextLimit/apiKeyEnv）、`decisionMode`、`gateway.port`、`gateway.clients`（id / package id@version 或 directory / stdio）、`transport.maxOutputTokens`
+  - `baseUrl` 去掉 username/password/query/hash；`.env` 只显示 key 名，不显示 secret 值
+  - `redactDiagnosticText` 过滤 token/secret/apiKey/password/authorization 等字段值
 - `Configure → Save & Exit` 前显示 `<diff>`：
   - unified 视图
   - 行号 + 增删颜色
   - 无变更时直接保存
+  - 确认写入使用**预览时的 config.json 快照**，不重新读取覆盖外部修改
 - Backup Import：
   - 选择归档后先显示 config/env diff
-  - 用户确认后再 apply
+  - 预览返回 `previewId`；apply 前重新 plan 并比较 config/env，归档或目标变化时拒绝写入
 - 保存成功后停留 Configure，显示 Saved
 
 ### 验收
@@ -245,8 +245,9 @@ Core-only / 需额外接入：
 ### 任务
 
 - `renderer.setProgramStatus`：
+  - 所有报告固定 `id: "atom"`；`clear` 也必须带 `id: "atom"`，只清理 Atom 记录，不能清空其他程序
   - idle / working / blocked / done / error
-  - 任务开始/完成/取消时更新
+  - 任务开始/完成/取消时更新；Chat 仅在 busy ≥5 秒时发送完成通知
 - `renderer.triggerNotification`：
   - 长任务完成
   - Backup 完成
@@ -290,22 +291,19 @@ Core-only / 需额外接入：
 ### 6.1 Home
 
 ```text
-╭─ ATOM NEO ─────────────────────────────── v1.25.0 ─╮
+╭─ ATOM NEO · Home ──────────────────────── v1.25.0 ─╮
+│ workspace: /Volumes/Projects/atom_neo             │
+│ Gateway: offline  Core: online                     │
+│                                                    │
 │  █▀█ ▀█▀ █▀█ █▀▄  █▄ █ █▀▀ █▀█                    │
 │  █▀█  █  █ █ █ █  █ ▀█ ██▄ █▄█                    │
 │                                                    │
-│  ● Core online     ○ Gateway offline               │
-│  workspace: /Volumes/Projects/atom_neo             │
-│                                                    │
-│  ╭ Session ────────╮  ╭ Configure ───────╮         │
-│  │ New chat        │  │ Workspace        │         │
-│  │ Continue        │  │ Providers        │         │
-│  │ History         │  │ Theme            │         │
-│  ╰─────────────────╯  ╰──────────────────╯         │
-│                                                    │
-│  Recent: ses_01… ● active 12:30                    │
+│  Session      Gateway      Configure   Backup  Quit│
+│  Chat·History Clients·Port Providers   Export  Close│
 ╰────────────────────────────────────────────────────╯
 ```
+
+Home `>=80` 列只用卡片导航；顶部 MenuStatus 已提供 workspace/Core/Gateway，dashboard 不再重复状态 chip。
 
 ### 6.2 Configure + Diff
 
@@ -381,3 +379,14 @@ Core-only / 需额外接入：
 - `packages/examples/src/program-status-demo.ts`
 - `packages/examples/src/notification-demo.ts`
 - `packages/examples/src/split-footer-streaming-demo.ts`
+
+---
+
+## 10. 实施与验证（2026-11-25）
+
+- M1–M5 已实施；M6 跳过（TextTable/ScrollBar/QR/split-footer 非零风险）。
+- Home 最终采用“卡片为主”：`>=80` 列 QuickCards 独占导航，`<80` 列原生 Select；顶部 MenuStatus 是唯一 workspace/Core/Gateway 状态来源。
+- Save & Exit 使用预览快照写入；Backup Import 使用 `previewId` 并在 apply 前复核归档/目标。
+- Program Status 全部带 `id: "atom"`，`clear` 只清理 Atom 记录。
+- Diff/诊断复制对 baseUrl 凭据/query 与 secret 字段值做脱敏。
+- 验证：`config-tui + tui-kit` 全量、全量 `bun test`、PTY 26 项、`typecheck`、`typecheck:node`、`docs:check`、`git diff --check` 均通过。

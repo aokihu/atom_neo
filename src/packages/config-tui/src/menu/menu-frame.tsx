@@ -155,7 +155,7 @@ export function MenuStatus({ workspace, gateway, core, breadcrumb }: {
 }
 
 /** Shared OpenTUI menu surface: frame, status header, list and keyboard navigation. */
-export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, children }: {
+export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, children }: {
   title: string;
   workspace: string;
   gateway: "online" | "offline" | "unknown";
@@ -173,6 +173,10 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   preview?: (item: MenuItem) => MenuPreview;
   breadcrumb?: string;
   initialSelection?: number;
+  /** Hide the native Select when another surface (Home cards) owns navigation. */
+  renderList?: boolean;
+  /** Hide the right preview pane independently of the list. */
+  showPreview?: boolean;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -254,36 +258,40 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
         {error ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.error}>{error}</text></box> : null}
         {notice ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.success}>{notice}</text></box> : null}
         {children}
-        {split ? (
+        {split && (renderList || showPreview) ? (
           <box flexDirection="row" flexGrow={1} minHeight={0} alignItems="stretch">
-            <box width={NAV_WIDTH} flexDirection="column">
-              <MenuSelect
-                options={selectOptions}
-                selected={bounded}
-                onSelectionChange={(index) => setSelected(index)}
-                onActivate={activate}
-                height={selectHeight}
-                width={selectWidth}
-                focused={!suspended}
-                showDescription={false}
-              />
-            </box>
-            <box
-              flexGrow={1}
-              flexDirection="column"
-              alignSelf="stretch"
-              minHeight={0}
-              border={["left"]}
-              borderStyle="single"
-              borderColor={colors.border.default}
-              paddingLeft={2}
-            >
-              <MenuScroll flexGrow={1}>
-                {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
-              </MenuScroll>
-            </box>
+            {renderList ? (
+              <box width={NAV_WIDTH} flexDirection="column">
+                <MenuSelect
+                  options={selectOptions}
+                  selected={bounded}
+                  onSelectionChange={(index) => setSelected(index)}
+                  onActivate={activate}
+                  height={selectHeight}
+                  width={selectWidth}
+                  focused={!suspended}
+                  showDescription={false}
+                />
+              </box>
+            ) : null}
+            {showPreview ? (
+              <box
+                flexGrow={1}
+                flexDirection="column"
+                alignSelf="stretch"
+                minHeight={0}
+                border={["left"]}
+                borderStyle="single"
+                borderColor={colors.border.default}
+                paddingLeft={2}
+              >
+                <MenuScroll flexGrow={1}>
+                  {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
+                </MenuScroll>
+              </box>
+            ) : null}
           </box>
-        ) : (
+        ) : renderList ? (
           <box flexDirection="column">
             <MenuSelect
               options={selectOptions}
@@ -296,7 +304,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
               showDescription={false}
             />
           </box>
-        )}
+        ) : null}
       </box>
     </Modal>
     </MenuSelectionContext.Provider>

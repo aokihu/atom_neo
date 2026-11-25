@@ -3,7 +3,7 @@
 > 项目：`atom_neo`
 > 日期：2026-11-24
 > 开发目标：`opentui_visual_enhancement`
-> 状态：**待确认后实施**。
+> 状态：**M1–M5 已实施；M6 跳过（非零风险）**。
 >
 > 计划见 [plan](./atom_neo_2026-11-24_opentui_visual_enhancement_plan.md)；
 > 关系图见 [graph](./atom_neo_2026-11-24_opentui_visual_enhancement_graph.md)。
@@ -203,19 +203,14 @@ export function HomeDashboard({ workspace, gateway, core, version, onSelect }: {
 }
 ```
 
-规则：
+规则（最终实现）：
 
-- ASCIIFont 只在 `width >= 100` 显示
-- 64–99 显示普通标题
-- <64 只显示 `ATOM NEO · Home`
-- 状态 chip：
-  - `● Core online`
-  - `○ Gateway offline`
-  - `workspace: /...`
-- 快捷卡片：
-  - Session / Gateway / Configure / Backup
-  - 支持 hover/selected/Enter
-- 最近会话/备份摘要为可选，不要阻塞首屏
+- ASCIIFont 只在 `width >= 100` 显示；80–99 显示普通 `ATOM NEO`
+- `>=80` QuickCards 独占导航（Session / Gateway / Configure / Backup / Quit），隐藏 Select 与 preview
+- `<80` 隐藏 QuickCards，保留原生 Select（含 Quit）
+- 顶部 MenuStatus 已显示 workspace/Core/Gateway，dashboard 不再重复状态 chip
+- 快捷卡片支持 ↑/↓/Enter、hover 选中、mouse click 激活
+- 最近会话/备份摘要为可选，未实现，避免阻塞首屏
 
 ---
 
@@ -233,9 +228,11 @@ export function buildConfigDiff(input: ConfigDiffInput): string {
   // 只比较白名单：
   // tui.theme
   // providerProfiles.*
-  // providers.<id>.models / thinking / baseUrl / contextLimit
-  // gateway.port / gateway.clients.<id>.platform
+  // providers.<id>.apiKeyEnv / models / thinking / baseUrl / contextLimit
+  // decisionMode.prediction / postConversation / continuation
+  // gateway.port / gateway.clients.<id> 的 id、package id@version 或 directory、stdio
   // transport.maxOutputTokens
+  // baseUrl 去 username/password/query/hash；env 只显示 key
 }
 ```
 
@@ -328,13 +325,15 @@ function ProgressBar({ value }: { value: number }) {
 
 ```ts
 renderer.setProgramStatus({
+  id: "atom",
   state: "working",
   app: "atom",
   title: "Gateway reload",
-  progress: 40,
   message: "Reloading telegram-main",
 });
 ```
+
+所有状态（含 clear）都必须带 `id: "atom"`；`clear` 只删除 Atom 记录，不能影响其他程序。没有真实进度时不传 `progress`。
 
 状态：
 

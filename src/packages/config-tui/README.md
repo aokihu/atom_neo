@@ -9,7 +9,7 @@
 | `src/app.tsx` | 创建 Wizard renderer；注入 `GatewayInstanceActions`；首次运行取消与退出 |
 | `src/menu/menu-app.tsx` | 统一 OpenTUI MenuApp；Home/Session/Gateway/Configure/Backup 路由、workspace、theme 与 Gateway port state |
 | `src/menu/menu-routes.ts` | 路由类型与无配置时的 Workspace 重定向 |
-| `src/menu/menu-home.tsx` / `home-dashboard.tsx` | Home 菜单与命令甲板：ASCIIFont、状态 chip、快捷卡片 |
+| `src/menu/menu-home.tsx` / `home-dashboard.tsx` | Home 菜单与命令甲板：ASCIIFont、快捷卡片；`>=80` 卡片独占导航，`<80` 原生 Select |
 | `src/menu/menu-frame.tsx` | 响应式左右分栏、preview、原生列表/状态头、路径省略、表单/secret/确认通用 UI |
 | `src/menu/menu-select.tsx` / `menu-scroll.tsx` | 原生 OpenTUI Select / ScrollBox 唯一封装点 |
 | `src/menu/config-diff.ts` / `menu-diff.tsx` | 白名单 config/`.env` key diff 与 Save/Import 预览确认 |

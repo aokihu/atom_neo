@@ -104,7 +104,17 @@ async function mount(options: {
     await settle();
   };
 
-  return { press, type, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
+  const moveMouse = async (x: number, y: number) => {
+    await act(async () => { await setup.mockMouse.moveTo(x, y); });
+    await settle();
+  };
+
+  const clickMouse = async (x: number, y: number) => {
+    await act(async () => { await setup.mockMouse.click(x, y); });
+    await settle();
+  };
+
+  return { press, type, moveMouse, clickMouse, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
 }
 
 async function mountNode(element: ReactNode) {
@@ -136,8 +146,8 @@ test("home shows the integrated menu and workspace status without a breadcrumb",
   expect(frame).toContain("Configure");
   expect(frame).toContain("Backup");
   expect(frame).toContain("Quit");
-  expect(frame).toContain("SESSION");
-  expect(frame).toContain("Chat with the current agent.");
+  expect(frame).toContain("Chat · History");
+  expect(frame).not.toContain("▶ Session");
   const lines = frame.split("\n");
   const title = lines.findIndex(line => line.includes("ATOM NEO · Home"));
   expect(lines[title + 1]).toContain("workspace: /tmp/atom-menu");
@@ -173,7 +183,7 @@ test.each([100, 64, 40])("home at %i columns has no breadcrumb and keeps workspa
   expect(lines[title + 2]).toContain("Gateway:");
   expect(lines.filter(line => line.includes("Gateway:"))).toHaveLength(1);
   expect(lines.filter(line => line.replace(/[│]/g, "").trim() === "Home")).toHaveLength(0);
-  if (width >= 80) expect(app.frame()).toContain("Chat with the current agent.");
+  if (width >= 80) expect(app.frame()).toContain("Chat · History");
   else if (width >= 64) expect(app.frame()).toContain("Chat and Core server");
   else expect(app.frame()).not.toContain("Chat and Core server");
 });
@@ -405,10 +415,12 @@ function assertFullHeightDivider(frame: string, leftText: string) {
   }
 }
 
-test.each([26, 40])("100-column Home divider spans the full body at %i rows", async (height) => {
+test.each([26, 40])("100-column Home cards replace the split list at %i rows", async (height) => {
   const app = await mount({ height });
-  assertFullHeightDivider(app.frame(), "▶ Session");
+  const lines = app.frame().split("\n");
+  expect(lines.every(line => (line.match(/│/g)?.length ?? 0) <= 2)).toBe(true);
   expect(app.frame()).toContain("Quit");
+  expect(app.frame()).not.toContain("▶ Session");
 });
 
 test.each([26, 40])("100-column Configure divider spans the full body at %i rows", async (height) => {
@@ -424,19 +436,55 @@ test("24-row terminal keeps the menu usable", async () => {
   expect(app.frame()).toContain("workspace:");
 });
 
-test("Home dashboard shows the brand font, chips and quick cards at 100 columns", async () => {
+test("Home dashboard uses brand and cards without duplicate list or chips at 100 columns", async () => {
   const app = await mount({ width: 100 });
   const frame = app.frame();
   expect(frame).toContain("▄▀█");
-  expect(frame).toContain("○ Core offline");
-  expect(frame).toContain("○ Gateway offline");
-  expect(frame).toContain("ws atom-menu");
   expect(frame).toContain("Chat · History");
-  expect(frame).toContain("Providers · Theme");
-  expect(frame).toContain("SESSION");
+  expect(frame).toContain("Export · Import");
+  expect(frame).toContain("Close Atom Neo");
+  expect(frame).not.toContain("▶ Session");
+  expect(frame).not.toContain("○ Core offline");
+  expect(frame).not.toContain("ws atom-menu");
 });
 
-test("Home dashboard falls back to a text title and compact cards at 64 columns", async () => {
+test("Home cards support Up/Down/Enter without the native list", async () => {
+  const app = await mount({ width: 100 });
+  await app.press("ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("Continue to Gateway configur");
+});
+
+test("Home cards support mouse hover and click", async () => {
+  const app = await mount({ width: 100 });
+  const lines = app.frame().split("\n");
+  const row = lines.findIndex(line => line.includes("Session") && line.includes("Gateway") && line.includes("Quit"));
+  expect(row).toBeGreaterThanOrEqual(0);
+  const gatewayX = lines[row]!.indexOf("Gateway");
+  await app.moveMouse(gatewayX + 1, row);
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Continue to Gateway configur");
+
+  await app.press("ESCAPE");
+  const homeLines = app.frame().split("\n");
+  const cardRow = homeLines.findIndex(line => line.includes("Session") && line.includes("Backup"));
+  expect(cardRow).toBeGreaterThanOrEqual(0);
+  const backupX = homeLines[cardRow]!.indexOf("Backup");
+  await app.clickMouse(backupX + 1, cardRow);
+  expect(app.frame()).toContain("ATOM NEO · Backup");
+});
+
+test("Home cards are primary at 80 columns without ASCII art", async () => {
+  const app = await mount({ width: 80 });
+  const frame = app.frame();
+  expect(frame).not.toContain("▄▀█");
+  expect(frame).toContain("ATOM NEO");
+  expect(frame).toContain("Session");
+  expect(frame).toContain("Quit");
+  expect(frame).not.toContain("▶ Session");
+  expect(frame).not.toContain("Chat · History");
+});
+
+test("Home falls back to the native list at 64 columns", async () => {
   const app = await mount({ width: 64 });
   const frame = app.frame();
   expect(frame).not.toContain("▄▀█");
@@ -447,14 +495,14 @@ test("Home dashboard falls back to a text title and compact cards at 64 columns"
   expect(frame).not.toContain("Chat · History");
 });
 
-test("Home dashboard keeps chips and the full list at 40 columns", async () => {
+test("Home at 40 columns keeps the full native list and hides cards", async () => {
   const app = await mount({ width: 40 });
   const frame = app.frame();
   expect(frame).not.toContain("▄▀█");
-  expect(frame).toContain("○ Core offline");
-  expect(frame).toContain("○ Gateway offline");
   expect(frame).toContain("▶ Session");
+  expect(frame).toContain("Quit");
   expect(frame).not.toContain("Chat · History");
+  expect(frame).not.toContain("Close Atom Neo");
 });
 
 test("terminal title and workspace copy use the safe renderer bridge", async () => {

@@ -62,7 +62,7 @@ atom config gateway [--sandbox <path>]
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
 - 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
-- Home 是命令甲板：`>=100` 列显示 `tiny` ASCIIFont 品牌字、Core/Gateway/workspace 状态 chip 与 Session/Gateway/Configure/Backup 快捷卡片；`64–99` 列用普通 `ATOM NEO` 标题和单行卡片；`<64` 列只保留状态 chip 与列表。卡片 hover 会同步列表选中，点击/Enter 仍走原有 Home 路由，不新增路由。
+- Home 是命令甲板：`>=80` 列由 Session/Gateway/Configure/Backup/Quit 卡片独占导航，隐藏原生 Select 与右侧 preview；`>=100` 显示 `tiny` ASCIIFont，80–99 显示普通 `ATOM NEO` 标题。`<80` 列隐藏卡片，保留含 Quit 的原生 Select 列表。顶部 MenuStatus 是 workspace/Core/Gateway 的唯一状态来源，dashboard 不重复 chip；卡片支持 ↑/↓/Enter、hover 与鼠标点击，仍走原有 Home 路由，不新增路由。
 - Configure 使用同一个 MenuScreen/预览逻辑，Workspace 编辑为覆盖层，不卸载 embedded WizardApp。确认切换 workspace 视为放弃未保存设置并从新 workspace 重新加载（WizardApp 重挂载）；取消则保持原 workspace 与 wizard state。路径未变化时直接关闭覆盖层。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。
@@ -70,7 +70,7 @@ atom config gateway [--sandbox <path>]
 - theme / Gateway port 是 MenuApp state；Wizard 保存/取消、端口编辑或 workspace 切换后通过 `refreshSettings()` 重新读取并渲染。
 - Gateway 进程状态来自 supervisor/admin API；平台检查来自 Client `/diagnostics`。Check/Diagnostics 使用可滚动、可选择的 `<code>` 呈现完整事件流，不再截断 12 行。
 - Core Stop、Gateway start/stop/reload/register/install、Backup Export/Import 在等待期间显示 spinner + 状态文本；没有真实进度时不伪造百分比。长任务仍可继续用 Esc/方向键操作，不冻结界面。
-- 终端集成（能力检测、失败静默）：标题 `ATOM NEO · <page> · <workspace>`；任务 start/done/error 更新 OSC 7501 program status，确认层进入 blocked；长任务完成/失败、Backup 与 Core 停止触发 best-effort notification。
+- 终端集成（能力检测、失败静默）：标题 `ATOM NEO · <page> · <workspace>`；任务 start/done/error 更新 OSC 7501 program status，确认层进入 blocked。所有状态报告与 clear 都带 `id: "atom"`，只清理 Atom 记录；长任务完成/失败、Backup 与 Core 停止触发 best-effort notification。
 - 剪贴板：Home `C` 复制 workspace，History `C` 复制选中 sessionId，Gateway diagnostics/logs 与 diff 预览 `C` 复制当前文本；终端不支持 OSC 52 时显示 `Clipboard unavailable`，不影响 TUI。
 - Core 离线时 History 显示不可用，提供 Start Server / Attach Server；不自行扫描 sandbox 伪造历史。
 
@@ -88,7 +88,7 @@ atom config gateway [--sandbox <path>]
 - **快捷入口**：Home → Gateway → WorkspaceGate。Continue 才进入 `GatewayModal`；C 或 Change workspace 进入 Workspace path，保存后返回确认页；Esc 返回 Home。
 - **真实入口**：Configure → Gateway，直接使用当前已确认 workspace，不再经过 WorkspaceGate。
 - Configure 由 embedded WizardApp 承载；Providers/Profiles/Decisions/Gateway 保存或取消后回到同一 Configure。Theme 中移动仅更新 Preview，Enter 才应用为 Current 并停留 Theme；Esc 返回 Configure，Save & Exit 才写入 `config.json`。
-- Configure → Save & Exit 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 在未保存时走 Quit 确认。保存使用**预览时的 config.json 快照**，不会重新读取磁盘后静默覆盖用户在预览后做的外部修改。Diff 只包含 theme、providerProfiles、providers 的 models/thinking/baseUrl/contextLimit、gateway.port、transport.maxOutputTokens；`.env` 只显示 key 名。
+- Configure → Save & Exit 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 在未保存时走 Quit 确认。保存使用**预览时的 config.json 快照**，不会重新读取磁盘后静默覆盖用户在预览后做的外部修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。
 - `GatewayModal` / `GatewayInstanceForm` 与 `atom gateway` CLI actions 复用，不复制表单。
 - Gateway 端口保存只校验 1–65535 并在原 config 上合并；损坏的 `config.json` 返回内联错误，不崩溃渲染器。
 - 安装/加载/保存不自动 start；Register/Start 需显式操作。
