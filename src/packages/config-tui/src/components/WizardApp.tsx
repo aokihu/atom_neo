@@ -79,14 +79,14 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
   const content = (
     <>
       {!embedded ? <WizardBackground /> : null}
-      {embedded && view?.kind === "menu" && chrome ? (
+      {embedded && chrome && (view?.kind === "menu" || view?.kind === "confirm") ? (
         <ConfigureView
           ui={ui}
           dispatch={dispatch}
           workspace={chrome.workspace}
           gateway={chrome.gateway}
           core={chrome.core}
-          suspended={chrome.suspended}
+          suspended={chrome.suspended || view?.kind !== "menu" || Boolean(pendingSave)}
           onWorkspace={chrome.onWorkspace}
           notice={chrome.notice}
           error={chrome.error}

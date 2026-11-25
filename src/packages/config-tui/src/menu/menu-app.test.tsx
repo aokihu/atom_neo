@@ -738,6 +738,32 @@ test("Save & Exit writes the preview snapshot instead of re-reading external cha
   expect(app.frame()).toContain("Saved");
 });
 
+test("Save & Exit diff suspends the underlying Configure selection", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-suspend-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
+  const app = await mount({ sandbox, initialRoute: "configure" });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "RETURN");
+  await app.press("ESCAPE");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+
+  await app.press("ARROW_DOWN");
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("▶ Save & Exit");
+
+  await app.press("RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Saved");
+});
+
 test("Save & Exit without visible changes writes directly", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-clean-"));
   tempDirs.push(sandbox);
