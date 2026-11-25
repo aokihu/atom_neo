@@ -20,7 +20,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - `menu-select.tsx`：OpenTUI 原生 `<select>` 封装；菜单列表、Gateway clients/actions 共用。
 - `menu-scroll.tsx`：OpenTUI 原生 `<scrollbox>` 封装；preview、日志、diff 等长内容共用。
 - `menu-frame.tsx`：统一 Modal/状态栏/列表/预览；不再维护手写 10 行窗口。
-- `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片（M2）。
+- `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片；卡片通过 `useMenuSelection` 同步原生列表选中，路由仍由 `MenuScreen` 的 Enter/点击触发。
 
 ## 边界
 

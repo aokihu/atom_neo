@@ -420,6 +420,39 @@ test("24-row terminal keeps the menu usable", async () => {
   expect(app.frame()).toContain("workspace:");
 });
 
+test("Home dashboard shows the brand font, chips and quick cards at 100 columns", async () => {
+  const app = await mount({ width: 100 });
+  const frame = app.frame();
+  expect(frame).toContain("▄▀█");
+  expect(frame).toContain("○ Core offline");
+  expect(frame).toContain("○ Gateway offline");
+  expect(frame).toContain("ws atom-menu");
+  expect(frame).toContain("Chat · History");
+  expect(frame).toContain("Providers · Theme");
+  expect(frame).toContain("SESSION");
+});
+
+test("Home dashboard falls back to a text title and compact cards at 64 columns", async () => {
+  const app = await mount({ width: 64 });
+  const frame = app.frame();
+  expect(frame).not.toContain("▄▀█");
+  expect(frame).toContain("ATOM NEO");
+  expect(frame).toContain("Session");
+  expect(frame).toContain("Configure");
+  expect(frame).toContain("Session · Chat and Core server");
+  expect(frame).not.toContain("Chat · History");
+});
+
+test("Home dashboard keeps chips and the full list at 40 columns", async () => {
+  const app = await mount({ width: 40 });
+  const frame = app.frame();
+  expect(frame).not.toContain("▄▀█");
+  expect(frame).toContain("○ Core offline");
+  expect(frame).toContain("○ Gateway offline");
+  expect(frame).toContain("▶ Session");
+  expect(frame).not.toContain("Chat · History");
+});
+
 test.each([64, 40])("Home at %i columns has no internal divider", async (width) => {
   const app = await mount({ width });
   const lines = app.frame().split("\n");

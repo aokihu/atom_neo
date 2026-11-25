@@ -1,5 +1,6 @@
 import { MenuScreen } from "./menu-frame";
 import type { MenuItem, MenuPreview } from "./menu-frame";
+import { HomeDashboard } from "./home-dashboard";
 
 const ITEMS: MenuItem[] = [
   { key: "session", label: "Session", detail: "Chat and Core server" },
@@ -37,6 +38,8 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
       onBack={onBack}
       hint="↑/↓ move · Enter open · Esc quit"
       error={error}
-    />
+    >
+      <HomeDashboard workspace={workspace} gateway={gateway} core={core} items={ITEMS} />
+    </MenuScreen>
   );
 }

@@ -62,6 +62,7 @@ atom config gateway [--sandbox <path>]
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
 - 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
+- Home 是命令甲板：`>=100` 列显示 `tiny` ASCIIFont 品牌字、Core/Gateway/workspace 状态 chip 与 Session/Gateway/Configure/Backup 快捷卡片；`64–99` 列用普通 `ATOM NEO` 标题和单行卡片；`<64` 列只保留状态 chip 与列表。卡片 hover 会同步列表选中，点击/Enter 仍走原有 Home 路由，不新增路由。
 - Configure 使用同一个 MenuScreen/预览逻辑，Workspace 编辑为覆盖层，不卸载 embedded WizardApp。确认切换 workspace 视为放弃未保存设置并从新 workspace 重新加载（WizardApp 重挂载）；取消则保持原 workspace 与 wizard state。路径未变化时直接关闭覆盖层。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。

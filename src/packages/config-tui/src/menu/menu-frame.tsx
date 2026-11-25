@@ -104,6 +104,19 @@ function MenuPreviewPane({ preview, width }: { preview: MenuPreview; width: numb
 type MenuChrome = { version?: string; breadcrumb?: string };
 const MenuChromeContext = createContext<MenuChrome>({});
 
+export type MenuSelection = {
+  selected: number;
+  item?: MenuItem;
+  select: (index: number) => void;
+  activate: (index: number) => void;
+};
+const MenuSelectionContext = createContext<MenuSelection | undefined>(undefined);
+
+/** Lets dashboard cards mirror and drive the MenuScreen selection. */
+export function useMenuSelection(): MenuSelection | undefined {
+  return useContext(MenuSelectionContext);
+}
+
 export function MenuChromeProvider({ version, breadcrumb, children }: MenuChrome & { children: ReactNode }) {
   return <MenuChromeContext.Provider value={{ version, breadcrumb }}>{children}</MenuChromeContext.Provider>;
 }
@@ -130,12 +143,12 @@ export function MenuStatus({ workspace, gateway, core, breadcrumb }: {
   const shown = truncateMiddle(workspace, pathWidth);
   const crumb = crumbText ? truncateByWidth(crumbText, contentWidth) : undefined;
   return (
-    <box flexDirection="column" marginBottom={1}>
+    <box flexDirection="column" marginBottom={1} flexShrink={0}>
       {crumb ? <text fg={colors.text.muted} wrapMode="none" truncate>{crumb}</text> : null}
       <text fg={colors.text.muted} wrapMode="none" truncate>{`${prefix}${shown}`}</text>
-      <box flexDirection="row" gap={2}>
-        <text fg={status(gateway)}>Gateway: {gateway}</text>
-        <text fg={status(core)}>Core: {core}</text>
+      <box flexDirection="row" gap={2} flexShrink={0}>
+        <text fg={status(gateway)} flexShrink={0}>Gateway: {gateway}</text>
+        <text fg={status(core)} flexShrink={0}>Core: {core}</text>
       </box>
     </box>
   );
@@ -197,6 +210,16 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
       labelMax,
     ),
   }));
+  const activate = (index: number) => {
+    const item = items[index];
+    if (item) onSelect(item.key);
+  };
+  const selection: MenuSelection = {
+    selected: bounded,
+    item: selectedItem,
+    select: setSelected,
+    activate,
+  };
 
   useEffect(() => {
     setSelected(initialSelection);
@@ -211,6 +234,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   });
 
   return (
+    <MenuSelectionContext.Provider value={selection}>
     <Modal
       open
       title={titleText}
@@ -227,6 +251,8 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
     >
       <box flexDirection="column" flexGrow={1} height="100%" minHeight={0}>
         <MenuStatus workspace={workspace} gateway={gateway} core={core} breadcrumb={breadcrumb} />
+        {error ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.error}>{error}</text></box> : null}
+        {notice ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.success}>{notice}</text></box> : null}
         {children}
         {split ? (
           <box flexDirection="row" flexGrow={1} minHeight={0} alignItems="stretch">
@@ -235,10 +261,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
                 options={selectOptions}
                 selected={bounded}
                 onSelectionChange={(index) => setSelected(index)}
-                onActivate={(index) => {
-                  const item = items[index];
-                  if (item) onSelect(item.key);
-                }}
+                onActivate={activate}
                 height={selectHeight}
                 width={selectWidth}
                 focused={!suspended}
@@ -266,10 +289,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
               options={selectOptions}
               selected={bounded}
               onSelectionChange={(index) => setSelected(index)}
-              onActivate={(index) => {
-                const item = items[index];
-                if (item) onSelect(item.key);
-              }}
+              onActivate={activate}
               height={selectHeight}
               width={selectWidth}
               focused={!suspended}
@@ -277,10 +297,9 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
             />
           </box>
         )}
-        {error ? <box marginTop={1}><text fg={colors.status.error}>{error}</text></box> : null}
-        {notice ? <box marginTop={1}><text fg={colors.status.success}>{notice}</text></box> : null}
       </box>
     </Modal>
+    </MenuSelectionContext.Provider>
   );
 }
 
