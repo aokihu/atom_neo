@@ -42,7 +42,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     deleteSession: async () => {},
     stopCore: async () => {},
     exportBackup: async () => "exported",
-    previewImport: async () => ({ config: {}, envKeys: [], envAction: "unchanged" }),
+    previewImport: async () => ({ previewId: "preview-1", config: {}, envKeys: [], envAction: "unchanged" }),
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
@@ -661,6 +661,33 @@ test("Save & Exit diff Cancel returns to Configure without writing", async () =>
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).not.toContain("Review changes before writing.");
   expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("edex");
+});
+
+test("Save & Exit writes the preview snapshot instead of re-reading external changes", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-snapshot-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
+  const app = await mount({ sandbox, initialRoute: "configure" });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "RETURN");
+  await app.press("ESCAPE");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({
+    version: 2,
+    tui: { theme: "dracula" },
+    external: "changed-after-preview",
+  }));
+  await app.press("RETURN");
+
+  const saved = JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8"));
+  expect(saved.tui.theme).toBe("nord");
+  expect(saved.external).toBeUndefined();
+  expect(app.frame()).toContain("Saved");
 });
 
 test("Save & Exit without visible changes writes directly", async () => {

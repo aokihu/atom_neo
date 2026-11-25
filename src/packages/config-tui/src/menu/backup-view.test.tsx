@@ -34,7 +34,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     deleteSession: async () => {},
     stopCore: async () => {},
     exportBackup: async () => "exported",
-    previewImport: async () => ({ config: {}, envKeys: [], envAction: "unchanged" }),
+    previewImport: async () => ({ previewId: "preview-1", config: {}, envKeys: [], envAction: "unchanged" }),
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
@@ -169,7 +169,7 @@ test("import asks for a password only for encrypted archives and confirms replac
   await view.press("ARROW_DOWN", "RETURN");
   expect(view.frame()).toContain("Apply replace import to config.json/.env");
   await view.press("RETURN");
-  expect(calls).toEqual([{ archive: "backup.atombak", envMode: "replace", password: "secret123" }]);
+  expect(calls).toEqual([{ archive: "backup.atombak", envMode: "replace", password: "secret123", previewId: "preview-1" }]);
 });
 
 test("import previews config and env-key changes without exposing secrets", async () => {
@@ -183,6 +183,7 @@ test("import previews config and env-key changes without exposing secrets", asyn
     <BackupImportView
       actions={actions({
         previewImport: async () => ({
+          previewId: "preview-2",
           config: { tui: { theme: "nord" } },
           envKeys: ["OLD_KEY", "NEW_KEY"],
           envAction: "merged",

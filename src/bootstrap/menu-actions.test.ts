@@ -106,16 +106,39 @@ describe("MenuActions adapter", () => {
     const preview = await targetActions.previewImport({
       archive, envMode: "replace", password: "secret123",
     });
+    expect(preview.previewId).toStartWith("import-");
     expect(preview.config).toMatchObject({ providers: {}, gateway: { port: 3000 } });
     expect(preview.envKeys).toEqual(["TOKEN"]);
     expect(preview.envAction).toBe("replaced");
     expect(await targetActions.importBackup({
-      archive, envMode: "replace", password: "secret123",
+      archive, envMode: "replace", password: "secret123", previewId: preview.previewId,
     })).toContain("Imported");
     expect(readFileSync(join(target, ".env"), "utf8")).toContain("TOKEN=test");
     expect(targetActions.validateBackupPassword("secret")).toBe("Password must be at least 8 characters");
     expect(targetActions.validateBackupPassword("secret123")).toBeUndefined();
     expect(await targetActions.inspectBackup(archive)).toEqual({ encrypted: true });
+  });
+
+  test("rejects a backup import when the target changed after preview", async () => {
+    const source = sandbox();
+    writeFileSync(join(source, ".env"), "TOKEN=test\n");
+    const archive = join(source, "backup.atombak");
+    const sourceActions = createMenuActions(source);
+    await sourceActions.exportBackup({ output: archive, password: "secret123" });
+
+    const target = sandbox();
+    const targetActions = createMenuActions(target);
+    const before = readFileSync(join(target, "config.json"), "utf8");
+    const preview = await targetActions.previewImport({
+      archive, envMode: "merge", password: "secret123",
+    });
+    writeFileSync(join(target, ".env"), "LATE=1\n");
+
+    await expect(targetActions.importBackup({
+      archive, envMode: "merge", password: "secret123", previewId: preview.previewId,
+    })).rejects.toThrow("Archive or target changed; preview again");
+    expect(readFileSync(join(target, "config.json"), "utf8")).toBe(before);
+    expect(readFileSync(join(target, ".env"), "utf8")).toBe("LATE=1\n");
   });
 
   test("reads the core target from the runtime file", async () => {

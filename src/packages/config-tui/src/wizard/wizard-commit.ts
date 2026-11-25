@@ -51,10 +51,10 @@ export function buildConfigUpdate(existing: Record<string, any>, state: WizardSt
  * Invalid provider edits (no models) are skipped so a cancelled edit can never corrupt the config.
  * first-run additionally writes AGENTS.md (when described) and the .atom/installed marker.
  */
-export function commit(sandboxPath: string, state: WizardState): void {
+export function commit(sandboxPath: string, state: WizardState, snapshot?: Record<string, any>): void {
   mkdirSync(sandboxPath, { recursive: true });
 
-  const existing = readJsonFile(`${sandboxPath}/config.json`) ?? {};
+  const existing = snapshot ?? readJsonFile(`${sandboxPath}/config.json`) ?? {};
   const merged = buildConfigUpdate(existing, state);
 
   writeFileAtomic(`${sandboxPath}/config.json`, JSON.stringify(merged, null, 2) + "\n", { mode: 0o600 });

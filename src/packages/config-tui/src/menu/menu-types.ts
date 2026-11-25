@@ -20,9 +20,11 @@ export type BackupImportInput = {
   archive: string;
   envMode: "merge" | "replace";
   password?: string;
+  previewId?: string;
 };
 
 export type BackupImportPreview = {
+  previewId: string;
   config: Record<string, unknown>;
   envKeys: string[];
   envAction: "merged" | "replaced" | "unchanged";

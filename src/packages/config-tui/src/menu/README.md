@@ -23,7 +23,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - Gateway diagnostics/logs 使用可滚动、可选择的 `<code>`；ProjectModal 使用 `<markdown>` 预览 AGENTS.md 段落。
 - 终端集成：MenuApp 设置 `ATOM NEO · <page> · <workspace>` 标题与 program status；长任务发 best-effort notification；Home/History/diagnostics/diff 支持 `C` 复制，能力缺失时静默降级。
 - `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片；卡片通过 `useMenuSelection` 同步原生列表选中，路由仍由 `MenuScreen` 的 Enter/点击触发。
-- `config-diff.ts`：白名单 config/`.env` key unified diff；`menu-diff.tsx` 是 Save & Exit 与 Backup Import 共用的确认预览。
+- `config-diff.ts`：白名单 config/`.env` key unified diff；baseUrl 脱敏，诊断复制使用 `redactDiagnosticText`。`menu-diff.tsx` 是 Save & Exit 与 Backup Import 共用的确认预览。Save 使用预览快照；Import 使用 `previewId` 并在 apply 前复核归档/目标。
 - `menu-commit` 相关的纯合并逻辑位于 `wizard/wizard-commit.ts` 的 `buildConfigUpdate`，预览与实际写入共用同一规则。
 
 ## 边界

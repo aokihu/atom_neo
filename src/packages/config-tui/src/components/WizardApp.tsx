@@ -33,7 +33,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
   chrome?: WizardChrome;
 }) {
   const [ui, dispatch] = useReducer(wizardReducer, undefined, () => createWizardUiState(mode, sandboxPath, initialView));
-  const [saveDiff, setSaveDiff] = useState<string>();
+  const [pendingSave, setPendingSave] = useState<{ diff: string; existing: Record<string, any> }>();
   const { wizard, pending } = ui;
   const view = resolveView(ui);
   const allowJev = allowDecisionProviders(ui);
@@ -44,8 +44,8 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
     return true;
   };
 
-  const finishSave = () => {
-    commit(sandboxPath, wizard);
+  const finishSave = (snapshot?: Record<string, any>) => {
+    commit(sandboxPath, wizard, snapshot);
     dispatch({ type: "confirm-back" });
     onComplete();
   };
@@ -62,7 +62,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
         envAfterKeys,
       });
       if (diff) {
-        setSaveDiff(diff);
+        setPendingSave({ diff, existing });
         return;
       }
     }
@@ -93,17 +93,18 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
         />
       ) : null}
       <WizardProviderViews {...views} onModelsSubmit={submitModels} />
-      {saveDiff ? (
+      {pendingSave ? (
         <MenuDiffConfirm
           title="SAVE & EXIT"
-          diff={saveDiff}
+          diff={pendingSave.diff}
           confirmLabel="Save"
           onConfirm={() => {
-            setSaveDiff(undefined);
-            finishSave();
+            const snapshot = pendingSave.existing;
+            setPendingSave(undefined);
+            finishSave(snapshot);
           }}
           onCancel={() => {
-            setSaveDiff(undefined);
+            setPendingSave(undefined);
             dispatch({ type: "confirm-back" });
           }}
         />

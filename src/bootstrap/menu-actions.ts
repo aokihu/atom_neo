@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import type { MenuActions, SessionSummary } from "@atom-neo/config-tui";
 import { parseEnvKeys, writeFileAtomic } from "@atom-neo/shared";
 import { applyImport, exportBackup as runExport, inspectBackupArchive, planImport, validateBackupPassword } from "./backup";
+import type { ImportPlan } from "./backup";
 import { createGatewayActions } from "./gateway-actions";
 import { readRuntimeFile } from "./runtime-file";
 
@@ -74,6 +75,8 @@ async function runtimeOnline(sandbox: string, kind: "core" | "gateway"): Promise
 /** Bootstrap adapter for MenuApp; all side effects stay outside config-tui. */
 export function createMenuActions(sandbox: string, corePort = 3100): MenuActions {
   let workspace = sandbox;
+  const importPreviews = new Map<string, ImportPlan>();
+  let previewSequence = 0;
   const actions: MenuActions = {
     theme: readTheme(workspace),
     gatewayPort: readGatewayPort(workspace),
@@ -137,21 +140,42 @@ export function createMenuActions(sandbox: string, corePort = 3100): MenuActions
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error("Invalid config.json in archive");
       }
+      const previewId = `import-${++previewSequence}`;
+      importPreviews.set(previewId, plan);
       return {
+        previewId,
         config: parsed as Record<string, unknown>,
         envKeys: plan.envContent === undefined ? [] : parseEnvKeys(plan.envContent),
         envAction: plan.envAction,
       };
     },
     importBackup: async (input) => {
-      const plan = planImport({
-        archive: input.archive,
-        sandbox: workspace,
-        password: input.password,
-        envMode: input.envMode,
-      });
-      const result = applyImport(plan);
-      return `Imported archive into ${plan.sandbox}; config: ${result.configPath}`;
+      const stored = input.previewId ? importPreviews.get(input.previewId) : undefined;
+      if (input.previewId && !stored) throw new Error("Import preview expired; preview again");
+      let fresh: ImportPlan;
+      try {
+        fresh = planImport({
+          archive: input.archive,
+          sandbox: workspace,
+          password: input.password,
+          envMode: input.envMode,
+        });
+      } catch (error) {
+        if (stored && input.previewId) importPreviews.delete(input.previewId);
+        if (stored) throw new Error("Archive or target changed; preview again");
+        throw error;
+      }
+      if (stored && (
+        stored.sandbox !== fresh.sandbox
+        || stored.configContent !== fresh.configContent
+        || stored.envContent !== fresh.envContent
+      )) {
+        if (input.previewId) importPreviews.delete(input.previewId);
+        throw new Error("Archive or target changed; preview again");
+      }
+      const result = applyImport(stored ?? fresh);
+      if (input.previewId) importPreviews.delete(input.previewId);
+      return `Imported archive into ${fresh.sandbox}; config: ${result.configPath}`;
     },
     validateBackupPassword: (password) => {
       try {

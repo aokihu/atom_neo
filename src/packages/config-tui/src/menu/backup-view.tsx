@@ -180,6 +180,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
   const [busy, setBusy] = useState(false);
   const [previewDiff, setPreviewDiff] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
+  const [previewId, setPreviewId] = useState("");
   const terminal = useTerminalIntegration();
 
   const beginPreview = (mode: "merge" | "replace") => {
@@ -188,6 +189,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
     setBusy(true);
     setPreviewReady(false);
     setPreviewDiff("");
+    setPreviewId("");
     setError("");
     terminal.working("Reading archive…");
     const before = readJsonFile(`${workspace}/config.json`) ?? {};
@@ -200,6 +202,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
           envBeforeKeys,
           envAfterKeys: result.envKeys,
         }));
+        setPreviewId(result.previewId);
         setPreviewReady(true);
         terminal.done("Import preview ready");
       })
@@ -319,7 +322,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
         setBusy(true);
         setError("");
         terminal.working("Importing archive…");
-        void actions.importBackup({ archive, envMode, password: password || undefined })
+        void actions.importBackup({ archive, envMode, password: password || undefined, previewId: previewId || undefined })
           .then(message => {
             terminal.done("Backup imported");
             terminal.notify("Backup imported", "ATOM NEO");
