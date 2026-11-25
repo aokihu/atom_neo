@@ -17,6 +17,7 @@ import type { ActiveModal } from "./app/app-modal-config";
 import { useInputHistory } from "../stores/inputHistory";
 import { SettingsModal } from "./SettingsModal";
 import { useTuiFocus } from "../hooks/use-tui-focus";
+import { useTerminalSession } from "../hooks/useTerminalSession";
 import { ModalOpenProvider } from "./app/modal-focus-context";
 
 const TELEMETRY_MIN_WIDTH = 100;
@@ -54,6 +55,7 @@ export function App({ url, sessionId, adminToken, historySandbox, serverInfo, on
   const showTelemetry = layout !== "compact";
   const contextLimit = serverInfo.contextLimit ?? FALLBACK_CONTEXT_LIMIT;
   const busy = useChatStore(state => state.busy);
+  useTerminalSession(historySandbox ?? process.cwd(), busy);
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [taskHint, setTaskHint] = useState<string | null>(null);

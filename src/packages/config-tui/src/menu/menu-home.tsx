@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { useKeyboard } from "@opentui/react";
+import { useTerminalIntegration } from "@atom-neo/tui-kit";
 import { MenuScreen } from "./menu-frame";
 import type { MenuItem, MenuPreview } from "./menu-frame";
 import { HomeDashboard } from "./home-dashboard";
@@ -26,6 +29,14 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
   onBack: () => void;
   error?: string;
 }) {
+  const [notice, setNotice] = useState("");
+  const terminal = useTerminalIntegration();
+
+  useKeyboard((event) => {
+    if (event.ctrl || event.meta || event.name !== "c") return;
+    setNotice(terminal.copy(workspace) ? "Copied workspace" : "Clipboard unavailable");
+  });
+
   return (
     <MenuScreen
       title="Home"
@@ -36,8 +47,9 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
       preview={(item) => PREVIEWS[item.key] ?? { title: item.label.toUpperCase(), lines: [item.detail ?? ""] }}
       onSelect={onSelect}
       onBack={onBack}
-      hint="↑/↓ move · Enter open · Esc quit"
+      hint="↑/↓ move · Enter open · C copy workspace · Esc quit"
       error={error}
+      notice={notice}
     >
       <HomeDashboard workspace={workspace} gateway={gateway} core={core} items={ITEMS} />
     </MenuScreen>

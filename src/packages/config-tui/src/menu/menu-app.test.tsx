@@ -104,7 +104,7 @@ async function mount(options: {
     await settle();
   };
 
-  return { press, type, frame: setup.captureCharFrame, launches };
+  return { press, type, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
 }
 
 async function mountNode(element: ReactNode) {
@@ -455,6 +455,23 @@ test("Home dashboard keeps chips and the full list at 40 columns", async () => {
   expect(frame).toContain("○ Gateway offline");
   expect(frame).toContain("▶ Session");
   expect(frame).not.toContain("Chat · History");
+});
+
+test("terminal title and workspace copy use the safe renderer bridge", async () => {
+  const app = await mount();
+  const titles: string[] = [];
+  const copies: string[] = [];
+  app.renderer.setTerminalTitle = (title) => { titles.push(title); };
+  app.renderer.isOsc52Supported = () => true;
+  app.renderer.copyToClipboardOSC52 = (text) => { copies.push(text); return true; };
+
+  await app.press("RETURN");
+  expect(titles).toContain("ATOM NEO · Session · /tmp/atom-menu");
+
+  await app.press("ESCAPE");
+  await app.press("c");
+  expect(copies).toContain("/tmp/atom-menu");
+  expect(app.frame()).toContain("Copied workspace");
 });
 
 test.each([64, 40])("Home at %i columns has no internal divider", async (width) => {

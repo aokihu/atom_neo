@@ -1,4 +1,6 @@
-import { Spinner, useTheme } from "@atom-neo/tui-kit";
+import { useEffect, useState } from "react";
+import { useKeyboard } from "@opentui/react";
+import { Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
 import { useMenuChrome } from "./menu-frame";
@@ -17,6 +19,16 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
 }) {
   const { colors } = useTheme();
   const { version, breadcrumb } = useMenuChrome();
+  const terminal = useTerminalIntegration();
+  const [copyNotice, setCopyNotice] = useState("");
+  useEffect(() => {
+    terminal.blocked("Reviewing changes");
+    return () => { terminal.idle("Ready"); };
+  }, [terminal]);
+  useKeyboard((event) => {
+    if (event.ctrl || event.meta || event.name !== "c") return;
+    setCopyNotice(terminal.copy(diff) ? "Copied diff" : "Clipboard unavailable");
+  });
   const actions: ModalAction[] = [
     { key: "cancel", label: "Cancel", role: "cancel" },
     { key: "confirm", label: confirmLabel, role: "confirm", variant: "primary", disabled: busy },
@@ -34,10 +46,11 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
       defaultActionKey="confirm"
       onAction={(key) => key === "confirm" ? (busy ? undefined : onConfirm()) : onCancel()}
       onClose={onCancel}
-      hint="Tab/←/→ · Enter · Esc"
+      hint="C copy · Tab/←/→ · Enter · Esc"
     >
       <box flexDirection="column" flexGrow={1} minHeight={0}>
         <text fg={colors.text.muted} flexShrink={0}>{message}</text>
+        {copyNotice ? <text fg={colors.text.secondary} flexShrink={0}>{copyNotice}</text> : null}
         {busy ? <box marginTop={1} flexShrink={0}><Spinner label={busyLabel ?? "Working…"} /></box> : null}
         {diff ? (
           <MenuScroll height={14} focusable>

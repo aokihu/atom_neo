@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { FieldInput, Spinner, useTheme } from "@atom-neo/tui-kit";
+import { useKeyboard } from "@opentui/react";
+import { FieldInput, Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
 import { truncateByWidth, useMenuChrome } from "../menu/menu-frame";
 import { MenuScroll } from "../menu/menu-scroll";
@@ -96,6 +97,34 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   const [diagnostics, setDiagnostics] = useState<GatewayDiagnostics>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
+  const terminal = useTerminalIntegration();
+
+  const diagnosticsText = (mode: "check" | "logs"): string => {
+    const lines = diagnostics?.events ?? [];
+    return [
+      ...(mode === "check"
+        ? [
+            `Client check: ${diagnostics?.client.status ?? "unknown"}`,
+            ...(diagnostics?.client.status === "ok"
+              ? diagnostics.client.checks.map(check => `  ${JSON.stringify(check)}`)
+              : []),
+            ...(diagnostics?.client.status === "unreachable"
+              ? [`Client diagnostics: ${diagnostics.client.error}`]
+              : []),
+            "",
+          ]
+        : []),
+      lines.length === 0 ? "No diagnostic events." : `${lines.length} local event(s)`,
+      ...lines.map(event => `${event.at} ${event.level} ${event.stage}: ${event.message}`),
+    ].join("\n");
+  };
+
+  useKeyboard((event) => {
+    if (view !== "check" && view !== "logs") return;
+    if (event.ctrl || event.meta || event.name !== "c") return;
+    const text = diagnosticsText(view);
+    setNotice(terminal.copy(text) ? "Copied diagnostics" : "Clipboard unavailable");
+  });
 
   const active = clients?.find(client => client.id === activeId);
 
@@ -126,13 +155,19 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     if (!active || busy) return;
     setError("");
     setBusy(`${action} ${active.id}…`);
+    terminal.working(`${action} ${active.id}…`);
     try {
       await gatewayAction(sandbox, action, active.id);
       await refresh();
       open("clients");
       setNotice(`${action} ${active.id}: ok`);
+      terminal.done(`${action} ${active.id}: ok`);
+      if (action === "reload") terminal.notify(`Reload completed: ${active.id}`, "ATOM NEO");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      terminal.error(message);
+      if (action === "reload") terminal.notify(`Reload failed: ${active.id}`, "ATOM NEO");
     } finally {
       setBusy("");
     }
@@ -145,11 +180,15 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       return;
     }
     setError("");
+    terminal.working("Loading diagnostics…");
     try {
       setDiagnostics(await fetchGatewayDiagnostics(sandbox, active.id));
       open(mode);
+      terminal.done("Diagnostics loaded");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      terminal.error(message);
     }
   };
 
@@ -161,6 +200,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     if (busy) return;
     setError("");
     setBusy(`${action} ${value}…`);
+    terminal.working(`${action} ${value}…`);
     try {
       const result = action === "install" ? await gatewayActions.install(value)
         : action === "load" ? await gatewayActions.load(value, id || undefined)
@@ -168,9 +208,14 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       await refresh();
       open("clients");
       setNotice(result.trim() || `${action}: ok`);
+      terminal.done(`${action}: ok`);
+      if (action !== "pack") terminal.notify(`${action} completed`, "ATOM NEO");
     } catch (err) {
       await refresh();
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      terminal.error(message);
+      if (action !== "pack") terminal.notify(`${action} failed`, "ATOM NEO");
     } finally {
       setBusy("");
     }
@@ -292,23 +337,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   }
 
   if (view === "check" || view === "logs") {
-    const lines = diagnostics?.events ?? [];
-    const content = [
-      ...(view === "check"
-        ? [
-            `Client check: ${diagnostics?.client.status ?? "unknown"}`,
-            ...(diagnostics?.client.status === "ok"
-              ? diagnostics.client.checks.map(check => `  ${JSON.stringify(check)}`)
-              : []),
-            ...(diagnostics?.client.status === "unreachable"
-              ? [`Client diagnostics: ${diagnostics.client.error}`]
-              : []),
-            "",
-          ]
-        : []),
-      lines.length === 0 ? "No diagnostic events." : `${lines.length} local event(s)`,
-      ...lines.map(event => `${event.at} ${event.level} ${event.stage}: ${event.message}`),
-    ].join("\n");
+    const content = diagnosticsText(view);
     return (
       <Modal
         open
@@ -319,9 +348,10 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         width={96}
         height={20}
         onClose={() => open("actions")}
-        hint="PgUp/PgDn scroll · Esc back"
+        hint="C copy · PgUp/PgDn scroll · Esc back"
       >
         <box flexDirection="column" flexGrow={1} minHeight={0}>
+          {notice ? <text fg={colors.status.success} flexShrink={0}>{notice}</text> : null}
           <MenuScroll height={14} width="100%" focusable focused>
             {syntaxStyle ? (
               <code content={content} syntaxStyle={syntaxStyle} selectable width="100%" />

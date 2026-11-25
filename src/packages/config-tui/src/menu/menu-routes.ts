@@ -11,6 +11,22 @@ export type MenuRoute =
   | { name: "backup-export" }
   | { name: "backup-import" };
 
+export function pageTitleFor(route: MenuRoute): string {
+  switch (route.name) {
+    case "home": return "Home";
+    case "session": return "Session";
+    case "history": return "History";
+    case "core-server": return "Core Server";
+    case "gateway-shortcut":
+    case "gateway-real": return "Gateway";
+    case "configure": return "Configure";
+    case "workspace": return "Workspace";
+    case "backup": return "Backup";
+    case "backup-export": return "Backup Export";
+    case "backup-import": return "Backup Import";
+  }
+}
+
 export function routeFor(initial: "home" | "configure" | "gateway", hasConfig: boolean): MenuRoute {
   if (initial === "configure") return { name: "configure" };
   if (initial === "gateway") {

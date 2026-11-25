@@ -21,6 +21,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - `menu-scroll.tsx`：OpenTUI 原生 `<scrollbox>` 封装；preview、日志、diff 等长内容共用。
 - `menu-frame.tsx`：统一 Modal/状态栏/列表/预览；不再维护手写 10 行窗口。`Spinner` 用于 Core stop、Gateway action、Backup export/import 等无真实百分比的等待。
 - Gateway diagnostics/logs 使用可滚动、可选择的 `<code>`；ProjectModal 使用 `<markdown>` 预览 AGENTS.md 段落。
+- 终端集成：MenuApp 设置 `ATOM NEO · <page> · <workspace>` 标题与 program status；长任务发 best-effort notification；Home/History/diagnostics/diff 支持 `C` 复制，能力缺失时静默降级。
 - `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片；卡片通过 `useMenuSelection` 同步原生列表选中，路由仍由 `MenuScreen` 的 Enter/点击触发。
 - `config-diff.ts`：白名单 config/`.env` key unified diff；`menu-diff.tsx` 是 Save & Exit 与 Backup Import 共用的确认预览。
 - `menu-commit` 相关的纯合并逻辑位于 `wizard/wizard-commit.ts` 的 `buildConfigUpdate`，预览与实际写入共用同一规则。

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ThemeProvider } from "@atom-neo/tui-kit";
+import { ThemeProvider, useTerminalIntegration } from "@atom-neo/tui-kit";
 import { GatewayModal } from "../components/GatewayModal";
 import { WizardApp } from "../components/WizardApp";
 import { MenuHome } from "./menu-home";
@@ -9,7 +9,7 @@ import { HistoryView } from "./history-view";
 import { CoreServerView } from "./core-server-view";
 import { BackupExportView, BackupImportView, BackupView } from "./backup-view";
 import { WorkspaceGate } from "./workspace-gate";
-import { breadcrumbFor, routeFor } from "./menu-routes";
+import { breadcrumbFor, pageTitleFor, routeFor } from "./menu-routes";
 import type { MenuRoute } from "./menu-routes";
 import type { MenuActions, MenuInitialRoute, MenuLaunch } from "./menu-types";
 
@@ -32,6 +32,22 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [workspaceEditing, setWorkspaceEditing] = useState(false);
   const [pendingWorkspace, setPendingWorkspace] = useState<string>();
+  const terminal = useTerminalIntegration();
+
+  useEffect(() => {
+    terminal.titleFor(pageTitleFor(route), workspace);
+  }, [terminal, route, workspace]);
+
+  useEffect(() => {
+    terminal.idle("Ready");
+    return () => { terminal.clear(); };
+  }, [terminal]);
+
+  useEffect(() => {
+    if (quitConfirm) terminal.blocked("Quit confirmation");
+    else if (workspaceEditing || pendingWorkspace) terminal.blocked("Workspace confirmation");
+    else terminal.idle("Ready");
+  }, [terminal, quitConfirm, workspaceEditing, pendingWorkspace]);
 
   const refreshStatuses = async () => {
     const [gatewayState, coreState] = await Promise.all([

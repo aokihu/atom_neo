@@ -47,6 +47,7 @@
 - 本包不依赖 `@atom-neo/gateway`；只使用 shared 与 tui-kit。MenuApp 的动作通过 `MenuActions` 注入，不导入 bootstrap。
 - MenuApp 与 WizardApp/GatewayModal 采用路由级复用；不复制 provider/model/theme/Gateway/backup 实现。
 - `src/renderer-lifecycle.ts` 统一 MenuApp 与独立 Wizard 的 renderer 关闭/stream lease 等待；OpenTUI 尚未公开 native close promise，因此私有字段桥接只保留在该文件。
+- 终端集成通过 `@atom-neo/tui-kit` 的 `useTerminalIntegration`：标题、program status、notification、OSC52 复制；所有调用 capability-safe，失败静默。
 
 ## 测试
 

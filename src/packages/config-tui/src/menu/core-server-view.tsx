@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Spinner } from "@atom-neo/tui-kit";
+import { Spinner, useTerminalIntegration } from "@atom-neo/tui-kit";
 import { MenuScreen } from "./menu-frame";
 import type { MenuPreview } from "./menu-frame";
 import type { MenuActions, MenuLaunch } from "./menu-types";
@@ -16,6 +16,7 @@ export function CoreServerView({ workspace, gateway, core, actions, onLaunch, on
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const terminal = useTerminalIntegration();
 
   const stop = async () => {
     if (busy) return;
@@ -25,6 +26,7 @@ export function CoreServerView({ workspace, gateway, core, actions, onLaunch, on
     }
     setBusy(true);
     setError("");
+    terminal.working("Stopping Core…");
     try {
       await actions.stopCore();
       let offline = false;
@@ -33,9 +35,14 @@ export function CoreServerView({ workspace, gateway, core, actions, onLaunch, on
         if (!offline) await new Promise((done) => setTimeout(done, 150));
       }
       setNotice(offline ? "Core stopped." : "Core shutdown requested; waiting for it to go offline.");
+      terminal.done(offline ? "Core stopped" : "Core shutdown requested");
+      terminal.notify(offline ? "Core stopped" : "Core shutdown requested", "ATOM NEO");
       onRefreshStatus();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      const message = caught instanceof Error ? caught.message : String(caught);
+      setError(message);
+      terminal.error(message);
+      terminal.notify(`Core stop failed: ${message}`, "ATOM NEO");
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { stringWidth } from "@atom-neo/shared";
-import { FieldInput, Modal, Spinner, useTheme } from "@atom-neo/tui-kit";
+import { FieldInput, Modal, Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
 import type { ModalAction } from "@atom-neo/tui-kit";
 import { SecretFieldInput } from "../components/SecretFieldInput";
 import { MenuScroll } from "./menu-scroll";
@@ -387,6 +387,11 @@ export function MenuConfirm({ title, message, confirmLabel, busyLabel, onConfirm
 }) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
+  const terminal = useTerminalIntegration();
+  useEffect(() => {
+    terminal.blocked("Waiting for confirmation");
+    return () => { terminal.idle("Ready"); };
+  }, [terminal]);
   const actions: ModalAction[] = [
     { key: "cancel", label: "Cancel", role: "cancel" },
     { key: "confirm", label: confirmLabel, role: "confirm", variant: "primary" },

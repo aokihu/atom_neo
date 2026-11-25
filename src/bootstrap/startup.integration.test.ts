@@ -473,7 +473,7 @@ integration("Menu shell stays single-line at 100/64/40 columns", async () => {
     expect(menu.tail).toContain(`v${version}`);
 
     const configure = await driveMenu([
-      { wait: "ATOM NEO · Configure", send: "\x03" },
+      { wait: "Save & Exit", send: "\x03" },
     ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: String(cols), ATOM_PTY_ROWS: "26" });
     expect(configure.tail).not.toContain("Home / Configure");
     expect(configure.tail).toContain(`v${version}`);
@@ -516,6 +516,7 @@ integration("unconfigured config saves the workspace and Gateway port without wr
     { wait: "GATEWAY PORT", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
     { wait: "Gateway (clients · port 4321)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "SAVE & EXIT", send: "\r" },
+    { wait: "Review changes before writing.", send: "\r" },
     { wait: "Saved", send: "\x03" },
   ], [binary, "config", "--sandbox", path], join(temp, "empty-config-save-home"));
   expect(result.commands).toEqual([]);
@@ -606,7 +607,7 @@ integration("MenuApp Backup Import writes the archive into the workspace", async
     { wait: "Export", send: "\x1b[B\r", keyDelay: 0.08 },
     { wait: "Archive path", send: `${archive}\r`, delay: 0.5 },
     { wait: "Merge", send: "\r" },
-    { wait: "Overwrite", delay: 0.3, send: "\r" },
+    { wait: "Apply merge import", delay: 0.3, send: "\r" },
     { wait: "Imported archive", send: "\x03" },
   ], [binary, "menu", "--sandbox", target], join(temp, "menuapp-import-home"), { ATOM_PTY_COLS: "120" });
   expect(result.commands).toEqual([]);

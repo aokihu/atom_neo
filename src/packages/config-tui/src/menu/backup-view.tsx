@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Spinner } from "@atom-neo/tui-kit";
+import { Spinner, useTerminalIntegration } from "@atom-neo/tui-kit";
 import { readEnvKeys, readJsonFile } from "../wizard-logic";
 import { buildConfigDiff } from "./config-diff";
 import { MenuConfirm, MenuPrompt, MenuScreen, MenuSecretPrompt } from "./menu-frame";
@@ -53,14 +53,23 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const terminal = useTerminalIntegration();
 
   const runExport = (value?: string) => {
     if (busy) return;
     setBusy(true);
+    terminal.working("Exporting archive…");
     void actions.exportBackup({ output: output || undefined, password: value })
-      .then(message => onDone(message))
+      .then(message => {
+        terminal.done("Backup exported");
+        terminal.notify("Backup exported", "ATOM NEO");
+        onDone(message);
+      })
       .catch(caught => {
-        setError(caught instanceof Error ? caught.message : String(caught));
+        const message = caught instanceof Error ? caught.message : String(caught);
+        terminal.error(message);
+        terminal.notify(`Backup export failed: ${message}`, "ATOM NEO");
+        setError(message);
         setBusy(false);
         setStep("password");
       });
@@ -171,6 +180,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
   const [busy, setBusy] = useState(false);
   const [previewDiff, setPreviewDiff] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
+  const terminal = useTerminalIntegration();
 
   const beginPreview = (mode: "merge" | "replace") => {
     setEnvMode(mode);
@@ -179,6 +189,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
     setPreviewReady(false);
     setPreviewDiff("");
     setError("");
+    terminal.working("Reading archive…");
     const before = readJsonFile(`${workspace}/config.json`) ?? {};
     const envBeforeKeys = Object.keys(readEnvKeys(`${workspace}/.env`));
     void actions.previewImport({ archive, envMode: mode, password: password || undefined })
@@ -190,9 +201,12 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
           envAfterKeys: result.envKeys,
         }));
         setPreviewReady(true);
+        terminal.done("Import preview ready");
       })
       .catch(caught => {
-        setError(caught instanceof Error ? caught.message : String(caught));
+        const message = caught instanceof Error ? caught.message : String(caught);
+        terminal.error(message);
+        setError(message);
         setStep(encrypted ? "password" : "archive");
       })
       .finally(() => setBusy(false));
@@ -304,10 +318,18 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
         if (busy) return;
         setBusy(true);
         setError("");
+        terminal.working("Importing archive…");
         void actions.importBackup({ archive, envMode, password: password || undefined })
-          .then(message => onDone(message))
+          .then(message => {
+            terminal.done("Backup imported");
+            terminal.notify("Backup imported", "ATOM NEO");
+            onDone(message);
+          })
           .catch(caught => {
-            setError(caught instanceof Error ? caught.message : String(caught));
+            const text = caught instanceof Error ? caught.message : String(caught);
+            terminal.error(text);
+            terminal.notify(`Backup import failed: ${text}`, "ATOM NEO");
+            setError(text);
             setStep(encrypted ? "password" : "archive");
           })
           .finally(() => setBusy(false));

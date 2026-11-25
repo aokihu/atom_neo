@@ -70,6 +70,8 @@ atom config gateway [--sandbox <path>]
 - theme / Gateway port 是 MenuApp state；Wizard 保存/取消、端口编辑或 workspace 切换后通过 `refreshSettings()` 重新读取并渲染。
 - Gateway 进程状态来自 supervisor/admin API；平台检查来自 Client `/diagnostics`。Check/Diagnostics 使用可滚动、可选择的 `<code>` 呈现完整事件流，不再截断 12 行。
 - Core Stop、Gateway start/stop/reload/register/install、Backup Export/Import 在等待期间显示 spinner + 状态文本；没有真实进度时不伪造百分比。长任务仍可继续用 Esc/方向键操作，不冻结界面。
+- 终端集成（能力检测、失败静默）：标题 `ATOM NEO · <page> · <workspace>`；任务 start/done/error 更新 OSC 7501 program status，确认层进入 blocked；长任务完成/失败、Backup 与 Core 停止触发 best-effort notification。
+- 剪贴板：Home `C` 复制 workspace，History `C` 复制选中 sessionId，Gateway diagnostics/logs 与 diff 预览 `C` 复制当前文本；终端不支持 OSC 52 时显示 `Clipboard unavailable`，不影响 TUI。
 - Core 离线时 History 显示不可用，提供 Start Server / Attach Server；不自行扫描 sandbox 伪造历史。
 
 ## 交互

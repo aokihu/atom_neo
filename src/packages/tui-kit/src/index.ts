@@ -16,4 +16,13 @@ export type {
 export { FieldInput } from "./components/FieldInput";
 export { SelectableRow } from "./components/SelectableRow";
 export { Spinner } from "./components/Spinner";
+export {
+  copyToClipboard,
+  reportProgramStatus,
+  sendNotification,
+  setTerminalTitle,
+  terminalTitle,
+  useTerminalIntegration,
+} from "./terminal";
+export type { TerminalRenderer } from "./terminal";
 export { ensureBunRuntimePluginSupport } from "./runtime-plugin-support";

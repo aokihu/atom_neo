@@ -71,7 +71,7 @@ async function mount(element: ReactNode, options: { width?: number; height?: num
     }
     await settle();
   };
-  return { press, settle, frame: setup.captureCharFrame };
+  return { press, settle, frame: setup.captureCharFrame, renderer: setup.renderer };
 }
 
 test("session and backup screens use the split preview at 100 columns", async () => {
@@ -226,6 +226,27 @@ test("narrow layouts truncate long workspace paths", async () => {
   );
   expect(view.frame()).toContain("…");
   expect(view.frame()).not.toContain(workspace);
+});
+
+test("history copies the selected session id through the safe clipboard bridge", async () => {
+  const copies: string[] = [];
+  const view = await mount(
+    <HistoryView
+      workspace="/tmp/atom"
+      gateway="offline"
+      core="online"
+      actions={actions()}
+      onBack={() => {}}
+      onOpen={() => {}}
+      onRefreshStatus={() => {}}
+    />,
+  );
+  view.renderer.isOsc52Supported = () => true;
+  view.renderer.copyToClipboardOSC52 = (text) => { copies.push(text); return true; };
+
+  await view.press("c");
+  expect(copies).toEqual([sessions[0]!.sessionId]);
+  expect(view.frame()).toContain(`Copied ${sessions[0]!.sessionId}`);
 });
 
 test("history opens a selected session with its Core target", async () => {

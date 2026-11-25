@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useKeyboard } from "@opentui/react";
+import { useTerminalIntegration } from "@atom-neo/tui-kit";
 import { MenuConfirm, MenuScreen } from "./menu-frame";
 import type { MenuPreview } from "./menu-frame";
 import type { MenuActions, SessionSummary } from "./menu-types";
@@ -28,6 +30,14 @@ export function HistoryView({ workspace, gateway, core, actions, externalError, 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<SessionSummary>();
+  const terminal = useTerminalIntegration();
+
+  useKeyboard((event) => {
+    if (pendingDelete || event.ctrl || event.meta || event.name !== "c") return;
+    const target = sessions[selected];
+    if (!target) return;
+    setNotice(terminal.copy(target.sessionId) ? `Copied ${target.sessionId}` : "Clipboard unavailable");
+  });
 
   const load = async () => {
     if (core !== "online") {
@@ -94,7 +104,7 @@ export function HistoryView({ workspace, gateway, core, actions, externalError, 
           return { title: "BACK", lines: ["Return to Session.", "", "Esc back."] };
         }}
         onSelectionChange={setSelected}
-        hint="↑/↓ move · Enter open · Del delete · Esc back"
+        hint="↑/↓ move · Enter open · C copy id · Del delete · Esc back"
         error={externalError || error}
         notice={notice}
         suspended={Boolean(pendingDelete)}
@@ -110,11 +120,17 @@ export function HistoryView({ workspace, gateway, core, actions, externalError, 
           onConfirm={() => {
             const target = pendingDelete;
             setPendingDelete(undefined);
+            terminal.working(`Deleting ${target.sessionId}…`);
             void actions.deleteSession(target.sessionId).then(() => {
               setNotice(`Deleted ${target.sessionId}`);
               setError("");
+              terminal.done(`Deleted ${target.sessionId}`);
               void load();
-            }).catch(caught => setError(caught instanceof Error ? caught.message : String(caught)));
+            }).catch(caught => {
+              const message = caught instanceof Error ? caught.message : String(caught);
+              setError(message);
+              terminal.error(message);
+            });
           }}
           onCancel={() => setPendingDelete(undefined)}
         />
