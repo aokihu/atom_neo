@@ -163,8 +163,8 @@ Core-only / 需额外接入：
 - `ASCIIFont` 使用 `tiny`：
   - `>= 100` 列显示
   - `80–99` 列改为普通 `ATOM NEO` 标题
-- **最终交互**：`>=80` 列由 QuickCards 独占导航（隐藏 Select 与右侧 preview，顶部 MenuStatus 已显示 workspace/Core/Gateway，因此不再重复 chip）；`<80` 列隐藏 QuickCards，保留含 Quit 的原生 Select 列表。
-- 快捷卡片支持 ↑/↓/Enter、hover 选中、mouse click 激活。
+- **最终交互**：`>=80` 列由 **竖向 QuickCards** 独占导航（每卡占满宽度，label + detail 各一行，隐藏 Select 与右侧 preview）；顶部 MenuStatus 已显示 workspace/Core/Gateway，因此不再重复 chip。`<80` 列隐藏 QuickCards，保留含 Quit 的原生 Select 列表。
+- 快捷卡片仅支持 ↑/↓/Enter，hover 选中、mouse click 激活；不使用左右方向键网格。
 
 ### 验收
 
@@ -298,12 +298,20 @@ Core-only / 需额外接入：
 │  █▀█ ▀█▀ █▀█ █▀▄  █▄ █ █▀▀ █▀█                    │
 │  █▀█  █  █ █ █ █  █ ▀█ ██▄ █▄█                    │
 │                                                    │
-│  Session      Gateway      Configure   Backup  Quit│
-│  Chat·History Clients·Port Providers   Export  Close│
+│  ▸ Session                                            │
+│    Chat · History                                     │
+│    Gateway                                            │
+│    Clients · Port                                     │
+│    Configure                                          │
+│    Providers · Theme                                  │
+│    Backup                                             │
+│    Export · Import                                    │
+│    Quit                                               │
+│    Close Atom Neo                                     │
 ╰────────────────────────────────────────────────────╯
 ```
 
-Home `>=80` 列只用卡片导航；顶部 MenuStatus 已提供 workspace/Core/Gateway，dashboard 不再重复状态 chip。
+Home `>=80` 列只用竖向卡片导航；顶部 MenuStatus 已提供 workspace/Core/Gateway，dashboard 不再重复状态 chip。
 
 ### 6.2 Configure + Diff
 
@@ -385,7 +393,7 @@ Home `>=80` 列只用卡片导航；顶部 MenuStatus 已提供 workspace/Core/G
 ## 10. 实施与验证（2026-11-25）
 
 - M1–M5 已实施；M6 跳过（TextTable/ScrollBar/QR/split-footer 非零风险）。
-- Home 最终采用“卡片为主”：`>=80` 列 QuickCards 独占导航，`<80` 列原生 Select；顶部 MenuStatus 是唯一 workspace/Core/Gateway 状态来源。
+- Home 最终采用“竖向卡片为主”：`>=80` 列 QuickCards 纵向独占导航（label + detail 完整显示），`<80` 列原生 Select；顶部 MenuStatus 是唯一 workspace/Core/Gateway 状态来源。
 - Save & Exit 使用预览快照写入；Backup Import 使用 `previewId` 并在 apply 前复核归档/目标。
 - Program Status 全部带 `id: "atom"`，`clear` 只清理 Atom 记录。
 - Diff/诊断复制对 baseUrl 凭据/query 与 secret 字段值做脱敏。

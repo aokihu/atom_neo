@@ -42,7 +42,7 @@
 | `src/packages/config-tui/src/menu/menu-tabs.tsx` | 新建 | TabSelect 封装：分区/过滤 |
 | `src/packages/config-tui/src/menu/menu-frame.tsx` | 修改 | 使用 MenuSelect；保留 preview/键盘/Esc/Del |
 | `src/packages/config-tui/src/menu/menu-home.tsx` | 修改 | 接入 Home Dashboard |
-| `src/packages/config-tui/src/menu/home-dashboard.tsx` | 新建 | ASCIIFont + 状态 chip + 快捷卡片 |
+| `src/packages/config-tui/src/menu/home-dashboard.tsx` | 新建 | ASCIIFont + 竖向快捷卡片（label + detail） |
 | `src/packages/config-tui/src/menu/history-view.tsx` | 修改 | TabSelect 过滤 + ScrollBox + 状态列 |
 | `src/packages/config-tui/src/menu/core-server-view.tsx` | 修改 | 进度/spinner/状态 chip |
 | `src/packages/config-tui/src/menu/backup-view.tsx` | 修改 | Import Diff 预览 + 进度 |
@@ -195,18 +195,24 @@ export function HomeDashboard({ items, width }: {
       {width >= 100
         ? <ascii-font text="ATOM NEO" font="tiny" color={/* accent */} />
         : <text fg={/* accent */}>ATOM NEO</text>}
-      <QuickCards ... />
+      <box flexDirection="column" marginTop={1}>
+        <QuickCard label="Session" detail="Chat · History" />
+        <QuickCard label="Gateway" detail="Clients · Port" />
+        <QuickCard label="Configure" detail="Providers · Theme" />
+        <QuickCard label="Backup" detail="Export · Import" />
+        <QuickCard label="Quit" detail="Close Atom Neo" />
+      </box>
     </box>
   );
 }
 ```
 
-`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
+`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。卡片纵向排列、占满宽度，label 与 detail 各占一行；顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
 
 规则（最终实现）：
 
 - ASCIIFont 只在 `width >= 100` 显示；80–99 显示普通 `ATOM NEO`
-- `>=80` QuickCards 独占导航（Session / Gateway / Configure / Backup / Quit），隐藏 Select 与 preview
+- `>=80` QuickCards **竖向独占导航**（Session / Gateway / Configure / Backup / Quit），每卡占满宽度并保留 label + detail；隐藏 Select 与 preview
 - `<80` 隐藏 QuickCards，保留原生 Select（含 Quit）
 - 顶部 MenuStatus 已显示 workspace/Core/Gateway，dashboard 不再重复状态 chip
 - 快捷卡片支持 ↑/↓/Enter、hover 选中、mouse click 激活

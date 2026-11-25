@@ -401,6 +401,13 @@ function contentLines(frame: string): string[] {
     .filter(Boolean);
 }
 
+function cardRow(frame: string, label: string): number {
+  return frame.split("\n").findIndex(line => {
+    const clean = line.replace(/[│]/g, "").trim();
+    return clean === label || clean === `▸ ${label}`;
+  });
+}
+
 function assertFullHeightDivider(frame: string, leftText: string) {
   const lines = frame.split("\n");
   const anchor = lines.find(line => line.includes(leftText));
@@ -456,6 +463,33 @@ test("Home dashboard uses brand and cards without duplicate list or chips at 100
   expect(frame).not.toContain("ws atom-menu");
 });
 
+test.each([100, 80])("Home cards stack vertically at %i columns with full detail", async (width) => {
+  const app = await mount({ width });
+  const frame = app.frame();
+  const labels = ["Session", "Gateway", "Configure", "Backup", "Quit"];
+  const details = ["Chat · History", "Clients · Port", "Providers · Theme", "Export · Import", "Close Atom Neo"];
+  const rows = labels.map(label => cardRow(frame, label));
+  expect(rows.every(row => row >= 0)).toBe(true);
+  expect(new Set(rows).size).toBe(labels.length);
+  for (let index = 1; index < rows.length; index++) {
+    expect(rows[index]).toBeGreaterThan(rows[index - 1]!);
+  }
+  const lines = frame.split("\n");
+  for (let index = 0; index < details.length; index++) {
+    expect(lines[rows[index]! + 1]).toContain(details[index]!);
+  }
+});
+
+test.each([24, 26])("Home vertical cards fit %i rows and keep the hint", async (height) => {
+  const app = await mount({ width: 100, height });
+  const frame = app.frame();
+  for (const label of ["Session", "Gateway", "Configure", "Backup", "Quit"]) {
+    expect(cardRow(frame, label)).toBeGreaterThanOrEqual(0);
+  }
+  expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
+  expect(frame).toContain("└");
+});
+
 test("Home cards support Up/Down/Enter without the native list", async () => {
   const app = await mount({ width: 100 });
   await app.press("ARROW_DOWN", "RETURN");
@@ -465,19 +499,19 @@ test("Home cards support Up/Down/Enter without the native list", async () => {
 test("Home cards support mouse hover and click", async () => {
   const app = await mount({ width: 100 });
   const lines = app.frame().split("\n");
-  const row = lines.findIndex(line => line.includes("Session") && line.includes("Gateway") && line.includes("Quit"));
-  expect(row).toBeGreaterThanOrEqual(0);
-  const gatewayX = lines[row]!.indexOf("Gateway");
-  await app.moveMouse(gatewayX + 1, row);
+  const gatewayRow = cardRow(app.frame(), "Gateway");
+  expect(gatewayRow).toBeGreaterThanOrEqual(0);
+  const gatewayX = lines[gatewayRow]!.indexOf("Gateway");
+  await app.moveMouse(gatewayX + 1, gatewayRow);
   await app.press("RETURN");
   expect(app.frame()).toContain("Continue to Gateway configur");
 
   await app.press("ESCAPE");
   const homeLines = app.frame().split("\n");
-  const cardRow = homeLines.findIndex(line => line.includes("Session") && line.includes("Backup"));
-  expect(cardRow).toBeGreaterThanOrEqual(0);
-  const backupX = homeLines[cardRow]!.indexOf("Backup");
-  await app.clickMouse(backupX + 1, cardRow);
+  const backupRow = cardRow(app.frame(), "Backup");
+  expect(backupRow).toBeGreaterThanOrEqual(0);
+  const backupX = homeLines[backupRow]!.indexOf("Backup");
+  await app.clickMouse(backupX + 1, backupRow);
   expect(app.frame()).toContain("ATOM NEO · Backup");
 });
 
@@ -491,7 +525,8 @@ test("Home cards are primary at 80 columns without ASCII art", async () => {
   expect(frame).toContain("Session");
   expect(frame).toContain("Quit");
   expect(frame).not.toContain("▶ Session");
-  expect(frame).not.toContain("Chat · History");
+  expect(frame).toContain("Chat · History");
+  expect(frame).toContain("Close Atom Neo");
 });
 
 test("Home falls back to the native list at 64 columns", async () => {

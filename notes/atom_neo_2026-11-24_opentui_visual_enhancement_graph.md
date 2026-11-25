@@ -238,7 +238,7 @@ Task:
 
 ```text
 100+ 列
-  ├─ Home: ASCIIFont + 卡片独占导航（无 Select/preview）
+  ├─ Home: ASCIIFont + 竖向卡片独占导航（无 Select/preview）
   ├─ Configure: 列表 + Diff 预览
   └─ History: 表格/多列 + preview
 

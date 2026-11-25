@@ -11,30 +11,33 @@ const CARDS = [
   { key: "quit", label: "Quit", detail: "Close Atom Neo" },
 ] as const;
 
-function QuickCard({ index, label, detail, wide }: {
+function QuickCard({ index, label, detail }: {
   index: number;
   label: string;
   detail: string;
-  wide: boolean;
 }) {
   const { colors } = useTheme();
   const selection = useMenuSelection();
   const active = selection?.selected === index;
   return (
     <box
-      flexGrow={1}
-      flexBasis={0}
-      minWidth={0}
-      flexDirection="column"
+      width="100%"
+      flexShrink={0}
+      flexDirection="row"
       backgroundColor={active ? colors.decoration.subtle : undefined}
-      paddingX={wide ? 1 : 0}
+      paddingX={1}
       onMouseOver={() => {
         if (selection && selection.selected !== index) selection.select(index);
       }}
       onMouseDown={() => selection?.activate(index)}
     >
-      <text fg={active ? colors.accent.brand : colors.text.bright} wrapMode="none" truncate>{label}</text>
-      {wide ? <text fg={colors.text.muted} wrapMode="none" truncate>{detail}</text> : null}
+      <text width={2} fg={active ? colors.accent.brand : colors.text.muted} wrapMode="none">
+        {active ? "▸" : ""}
+      </text>
+      <box flexDirection="column" flexGrow={1} minWidth={0}>
+        <text fg={active ? colors.accent.brand : colors.text.bright} wrapMode="none" truncate>{label}</text>
+        <text fg={colors.text.muted} wrapMode="none" truncate>{detail}</text>
+      </box>
     </box>
   );
 }
@@ -68,7 +71,7 @@ export function HomeDashboard({ items, width }: { items: MenuItem[]; width: numb
       ) : (
         <text fg={colors.accent.brand} wrapMode="none" truncate flexShrink={0}>ATOM NEO</text>
       )}
-      <box flexDirection="row" gap={1} marginTop={1} flexShrink={0}>
+      <box flexDirection="column" marginTop={1} flexShrink={0}>
         {CARDS.map(card => {
           const index = items.findIndex(item => item.key === card.key);
           if (index < 0) return null;
@@ -78,7 +81,6 @@ export function HomeDashboard({ items, width }: { items: MenuItem[]; width: numb
               index={index}
               label={card.label}
               detail={card.detail}
-              wide={wide}
             />
           );
         })}
