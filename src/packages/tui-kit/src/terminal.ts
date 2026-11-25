@@ -3,6 +3,8 @@ import { useRenderer } from "@opentui/react";
 import type { ProgramStatus } from "@opentui/core";
 
 /** Structural subset so tests and unsupported terminals can supply a partial mock. */
+export const ATOM_STATUS_ID = "atom";
+
 export type TerminalRenderer = {
   setProgramStatus?: (status: ProgramStatus) => boolean;
   triggerNotification?: (message: string, title?: string) => boolean;
@@ -59,15 +61,15 @@ export function useTerminalIntegration() {
   const renderer = useRenderer() as unknown as TerminalRenderer;
   return useMemo(() => {
     const status = (state: "idle" | "working" | "done" | "error", message: string) =>
-      reportProgramStatus(renderer, { state, app: "atom", title: "ATOM NEO", message });
+      reportProgramStatus(renderer, { id: ATOM_STATUS_ID, state, app: "atom", title: "ATOM NEO", message });
     return {
       idle: (message = "Ready") => status("idle", message),
       working: (message: string) => status("working", message),
       done: (message: string) => status("done", message),
       error: (message: string) => status("error", message),
       blocked: (message: string, kind: "permission" | "question" | "auth" = "question") =>
-        reportProgramStatus(renderer, { state: "blocked", app: "atom", title: "ATOM NEO", message, kind }),
-      clear: () => reportProgramStatus(renderer, { state: "clear" }),
+        reportProgramStatus(renderer, { id: ATOM_STATUS_ID, state: "blocked", app: "atom", title: "ATOM NEO", message, kind }),
+      clear: () => reportProgramStatus(renderer, { state: "clear", id: ATOM_STATUS_ID }),
       notify: (message: string, title?: string) => sendNotification(renderer, message, title),
       copy: (text: string) => copyToClipboard(renderer, text),
       titleFor: (page: string, workspace: string) =>

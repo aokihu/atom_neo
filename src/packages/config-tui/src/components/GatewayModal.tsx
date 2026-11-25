@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
 import { FieldInput, Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
+import { redactDiagnosticText } from "../menu/config-diff";
 import { truncateByWidth, useMenuChrome } from "../menu/menu-frame";
 import { MenuScroll } from "../menu/menu-scroll";
 import { MenuSelect } from "../menu/menu-select";
@@ -122,7 +123,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   useKeyboard((event) => {
     if (view !== "check" && view !== "logs") return;
     if (event.ctrl || event.meta || event.name !== "c") return;
-    const text = diagnosticsText(view);
+    const text = redactDiagnosticText(diagnosticsText(view));
     setNotice(terminal.copy(text) ? "Copied diagnostics" : "Clipboard unavailable");
   });
 
@@ -354,7 +355,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
           {notice ? <text fg={colors.status.success} flexShrink={0}>{notice}</text> : null}
           <MenuScroll height={14} width="100%" focusable focused>
             {syntaxStyle ? (
-              <code content={content} syntaxStyle={syntaxStyle} selectable width="100%" />
+              <code content={content} filetype="text" syntaxStyle={syntaxStyle} selectable width="100%" />
             ) : (
               <text>{content}</text>
             )}

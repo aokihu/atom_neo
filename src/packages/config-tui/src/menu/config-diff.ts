@@ -12,6 +12,38 @@ function valueLine(path: string, value: unknown): string | undefined {
   return `${path}: ${JSON.stringify(value)}`;
 }
 
+/** Strip credentials, query strings and fragments from review output. */
+export function sanitizeBaseUrl(value: string): string {
+  const trimmed = value.trim();
+  try {
+    const url = new URL(trimmed);
+    const path = url.pathname === "/" ? "" : url.pathname;
+    return `${url.protocol}//${url.host}${path}`;
+  } catch {
+    const cut = trimmed.search(/[?#]/);
+    return cut >= 0 ? trimmed.slice(0, cut) : trimmed;
+  }
+}
+
+const SECRET_KEY = String.raw`(?:"|')?(?:[A-Za-z0-9_.-]*(?:token|secret|api[_-]?key|password|authorization)[A-Za-z0-9_.-]*)(?:"|')?`;
+const BARE_VALUE = String.raw`[^\s,;}\]]+`;
+
+/** Mask secret field values and URL query/userinfo in diagnostics text. */
+export function redactDiagnosticText(text: string): string {
+  const placeholder = "\u0000REDACTED\u0000";
+  return text
+    .replace(/https?:\/\/[^\s"'<>),]+/gi, url => sanitizeBaseUrl(url))
+    .replace(
+      new RegExp(`(${SECRET_KEY}\\s*[:=]\\s*)(?:bearer|basic|digest)\\s+${BARE_VALUE}`, "gi"),
+      `$1${placeholder}`,
+    )
+    .replace(
+      new RegExp(`(${SECRET_KEY}\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|${BARE_VALUE})`, "gi"),
+      `$1${placeholder}`,
+    )
+    .replaceAll(placeholder, "[redacted]");
+}
+
 function push(lines: string[], path: string, value: unknown): void {
   const line = valueLine(path, value);
   if (line) lines.push(line);
@@ -31,18 +63,42 @@ function configLines(config: Record<string, unknown>): string[] {
     for (const key of Object.keys(profiles).sort()) push(lines, `providerProfiles.${key}`, profiles[key]);
   }
 
+  const decision = config.decisionMode as Record<string, unknown> | undefined;
+  push(lines, "decisionMode.prediction", decision?.prediction);
+  push(lines, "decisionMode.postConversation", decision?.postConversation);
+  push(lines, "decisionMode.continuation", decision?.continuation);
+
   const providers = config.providers as Record<string, Record<string, unknown>> | undefined;
   if (providers && typeof providers === "object") {
     for (const id of Object.keys(providers).sort()) {
       const provider = providers[id] ?? {};
-      for (const key of ["models", "thinking", "baseUrl", "contextLimit"] as const) {
+      push(lines, `providers.${id}.apiKeyEnv`, provider.apiKeyEnv);
+      for (const key of ["models", "thinking", "contextLimit"] as const) {
         push(lines, `providers.${id}.${key}`, provider[key]);
+      }
+      if (typeof provider.baseUrl === "string") {
+        push(lines, `providers.${id}.baseUrl`, sanitizeBaseUrl(provider.baseUrl));
       }
     }
   }
 
   const gateway = config.gateway as Record<string, unknown> | undefined;
   push(lines, "gateway.port", gateway?.port);
+  const clients = gateway?.clients;
+  if (Array.isArray(clients)) {
+    for (const client of clients) {
+      if (!client || typeof client !== "object") continue;
+      const entry = client as Record<string, unknown>;
+      const id = typeof entry.id === "string" ? entry.id : "(unknown)";
+      push(lines, `gateway.clients.${id}.id`, entry.id);
+      const pkg = entry.package as Record<string, unknown> | undefined;
+      const source = pkg && typeof pkg === "object"
+        ? `${String(pkg.id ?? "")}@${String(pkg.version ?? "")}`
+        : typeof entry.directory === "string" ? entry.directory : undefined;
+      push(lines, `gateway.clients.${id}.source`, source);
+      push(lines, `gateway.clients.${id}.stdio`, entry.stdio);
+    }
+  }
   const transport = config.transport as Record<string, unknown> | undefined;
   push(lines, "transport.maxOutputTokens", transport?.maxOutputTokens);
   return lines;

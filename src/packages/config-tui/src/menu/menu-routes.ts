@@ -15,8 +15,8 @@ export function pageTitleFor(route: MenuRoute): string {
   switch (route.name) {
     case "home": return "Home";
     case "session": return "Session";
-    case "history": return "History";
-    case "core-server": return "Core Server";
+    case "history": return "Session / History";
+    case "core-server": return "Session / Core Server";
     case "gateway-shortcut":
     case "gateway-real": return "Gateway";
     case "configure": return "Configure";
