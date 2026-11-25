@@ -255,6 +255,38 @@ test("diagnostics render the full event stream in a scrollable code view", async
   expect(modal.frame()).toContain("event-19");
 });
 
+test("diagnostics screen redacts token, URL userinfo and query secrets", async () => {
+  const { dir } = makeSandbox();
+  const server = startServer((request) => {
+    if (new URL(request.url).pathname.endsWith("/diagnostics")) {
+      return Response.json({
+        id: "alpha",
+        state: "running",
+        events: [{
+          at: "2026-11-15T00:00:00.000Z",
+          stage: "delivery",
+          level: "warn",
+          message: "token=screen-secret https://user:pass@host/path?token=query-secret#frag",
+        }],
+        client: { status: "ok", checks: [] },
+      });
+    }
+    return Response.json({ clients: [status({ source: { type: "directory", directory: "/clients/alpha" } })] });
+  });
+  writeRuntime(dir, server.url.toString());
+
+  const modal = await mountModal(dir);
+  await modal.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await modal.settle();
+
+  const frame = modal.frame();
+  expect(frame).toContain("token=[redacted]");
+  expect(frame).toContain("https://host/path");
+  for (const secret of ["screen-secret", "query-secret", "user:pass", "frag"]) {
+    expect(frame).not.toContain(secret);
+  }
+});
+
 test("install, load with an optional id, and pack hand off to the CLI actions", async () => {
   const { dir } = makeSandbox();
   const installed: string[] = [];

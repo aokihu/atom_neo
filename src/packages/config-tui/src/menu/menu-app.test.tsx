@@ -9,7 +9,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 import { DEFAULT_PROFILES, stringWidth } from "@atom-neo/shared";
 import { MenuApp } from "./menu-app";
 import { MenuChromeProvider, MenuScreen, menuContentWidth } from "./menu-frame";
-import { breadcrumbFor } from "./menu-routes";
+import { breadcrumbFor, pageTitleFor } from "./menu-routes";
 import type { MenuActions } from "./menu-types";
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -139,7 +139,8 @@ async function mountNode(element: ReactNode) {
 test("home shows the integrated menu and workspace status without a breadcrumb", async () => {
   const app = await mount();
   const frame = app.frame();
-  expect(frame).toContain("ATOM NEO · Home");
+  expect(frame).not.toContain("ATOM NEO · Home");
+  expect(frame).toContain("▄▀█");
   expect(frame).toContain("workspace: /tmp/atom-menu");
   expect(frame).toContain("Session");
   expect(frame).toContain("Gateway");
@@ -149,11 +150,12 @@ test("home shows the integrated menu and workspace status without a breadcrumb",
   expect(frame).toContain("Chat · History");
   expect(frame).not.toContain("▶ Session");
   const lines = frame.split("\n");
-  const title = lines.findIndex(line => line.includes("ATOM NEO · Home"));
+  const title = lines.findIndex(line => line.replace(/[│]/g, "").trim() === "Home");
   expect(lines[title + 1]).toContain("workspace: /tmp/atom-menu");
   expect(lines[title + 1]!.trim()).not.toBe("");
   expect(lines[title + 2]).toContain("Gateway:");
-  expect(lines.filter(line => line.replace(/[│]/g, "").trim() === "Home")).toHaveLength(0);
+  expect(lines.filter(line => line.replace(/[│]/g, "").trim() === "Home")).toHaveLength(1);
+  expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(0);
 });
 
 test("breadcrumbFor only returns parent context not represented by the title", () => {
@@ -169,12 +171,14 @@ test("breadcrumbFor only returns parent context not represented by the title", (
   expect(breadcrumbFor({ name: "workspace", after: "configure" })).toBe("Home / Configure / Workspace");
   expect(breadcrumbFor({ name: "workspace", after: "gateway-shortcut" })).toBe("Home / Gateway / Workspace");
   expect(breadcrumbFor({ name: "workspace", after: "gateway-real" })).toBe("Gateway / Workspace");
+  expect(pageTitleFor({ name: "history" })).toBe("Session / History");
+  expect(pageTitleFor({ name: "core-server" })).toBe("Session / Core Server");
 });
 
 test.each([100, 64, 40])("home at %i columns has no breadcrumb and keeps workspace/status adjacent", async (width) => {
   const app = await mount({ version: "1.2.3", width });
   const lines = app.frame().split("\n");
-  const title = lines.findIndex(line => line.includes("ATOM NEO · Home"));
+  const title = lines.findIndex(line => line.includes("v1.2.3"));
   expect(lines[title]).toContain("v1.2.3");
   expect(lines[title]!.replace(/[│]/g, "").trimEnd().endsWith("v1.2.3")).toBe(true);
   expect(lines[title + 1]).toContain("workspace:");
@@ -182,7 +186,7 @@ test.each([100, 64, 40])("home at %i columns has no breadcrumb and keeps workspa
   expect(lines.filter(line => line.includes("workspace:"))).toHaveLength(1);
   expect(lines[title + 2]).toContain("Gateway:");
   expect(lines.filter(line => line.includes("Gateway:"))).toHaveLength(1);
-  expect(lines.filter(line => line.replace(/[│]/g, "").trim() === "Home")).toHaveLength(0);
+  expect(lines.filter(line => line.replace(/[│]/g, "").trim().startsWith("Home"))).toHaveLength(width >= 80 ? 1 : 0);
   if (width >= 80) expect(app.frame()).toContain("Chat · History");
   else if (width >= 64) expect(app.frame()).toContain("Chat and Core server");
   else expect(app.frame()).not.toContain("Chat and Core server");
@@ -227,7 +231,8 @@ test("gateway shortcut goes through workspace confirmation", async () => {
   expect(lines[title + 1]?.startsWith("workspace:")).toBe(true);
   expect(lines.some(line => line.includes("Home / Gateway"))).toBe(false);
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Home");
+  expect(app.frame()).toContain("▄▀█");
+  expect(app.frame()).not.toContain("ATOM NEO · Home");
 });
 
 test("top-level Gateway change-workspace shows the parent breadcrumb", async () => {
@@ -432,8 +437,9 @@ test.each([26, 40])("100-column Configure divider spans the full body at %i rows
 
 test("24-row terminal keeps the menu usable", async () => {
   const app = await mount({ height: 24 });
-  expect(app.frame()).toContain("ATOM NEO · Home");
+  expect(app.frame()).toContain("Home");
   expect(app.frame()).toContain("workspace:");
+  expect(app.frame()).not.toContain("ATOM NEO · Home");
 });
 
 test("Home dashboard uses brand and cards without duplicate list or chips at 100 columns", async () => {
@@ -443,6 +449,8 @@ test("Home dashboard uses brand and cards without duplicate list or chips at 100
   expect(frame).toContain("Chat · History");
   expect(frame).toContain("Export · Import");
   expect(frame).toContain("Close Atom Neo");
+  expect(frame).not.toContain("ATOM NEO · Home");
+  expect((frame.match(/ATOM NEO/g) ?? []).length).toBeLessThanOrEqual(1);
   expect(frame).not.toContain("▶ Session");
   expect(frame).not.toContain("○ Core offline");
   expect(frame).not.toContain("ws atom-menu");
@@ -478,6 +486,8 @@ test("Home cards are primary at 80 columns without ASCII art", async () => {
   const frame = app.frame();
   expect(frame).not.toContain("▄▀█");
   expect(frame).toContain("ATOM NEO");
+  expect(frame).not.toContain("ATOM NEO · Home");
+  expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(1);
   expect(frame).toContain("Session");
   expect(frame).toContain("Quit");
   expect(frame).not.toContain("▶ Session");
@@ -535,10 +545,10 @@ test.each([100, 64, 40])("top bar keeps title+version on one line at %i columns"
   const app = await mount({ version: "9.9.9", width });
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   const lines = contentLines(app.frame());
-  const title = lines.findIndex(line => line.includes("ATOM NEO"));
+  const title = lines.findIndex(line => line.includes("v9.9.9"));
   expect(title).toBeGreaterThanOrEqual(0);
   expect(lines[title]).toContain("v9.9.9");
-  expect(lines[title]!.indexOf("v9.9.9")).toBeGreaterThan(lines[title]!.indexOf("ATOM NEO"));
+  if (width < 80) expect(lines[title]!.indexOf("v9.9.9")).toBeGreaterThan(lines[title]!.indexOf("ATOM NEO"));
   expect(lines[title]!.trimEnd().endsWith("v9.9.9")).toBe(true);
   expect(lines.filter(line => line.includes("v9.9.9"))).toHaveLength(1);
   expect(lines[title + 1]).toContain("workspace:");
@@ -915,7 +925,8 @@ test("Configure Escape asks for quit confirmation", async () => {
   expect(app.frame()).toContain("ATOM NEO · Configure");
   await app.press("ESCAPE");
   await app.press("ARROW_RIGHT", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Home");
+  expect(app.frame()).toContain("Home");
+  expect(app.frame()).toContain("▄▀█");
 });
 
 test("backup home exposes Export before Import", async () => {

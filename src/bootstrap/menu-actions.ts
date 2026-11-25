@@ -141,6 +141,8 @@ export function createMenuActions(sandbox: string, corePort = 3100): MenuActions
         throw new Error("Invalid config.json in archive");
       }
       const previewId = `import-${++previewSequence}`;
+      // Keep one live preview; older ids expire so cancel/re-preview cannot grow the map.
+      importPreviews.clear();
       importPreviews.set(previewId, plan);
       return {
         previewId,

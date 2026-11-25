@@ -338,7 +338,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   }
 
   if (view === "check" || view === "logs") {
-    const content = diagnosticsText(view);
+    const content = redactDiagnosticText(diagnosticsText(view));
     return (
       <Modal
         open

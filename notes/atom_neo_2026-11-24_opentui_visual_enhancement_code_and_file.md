@@ -186,22 +186,22 @@ export function MenuScroll({ children, height, sticky = false }: {
 ### 4.1 `home-dashboard.tsx`
 
 ```tsx
-export function HomeDashboard({ workspace, gateway, core, version, onSelect }: {
-  workspace: string;
-  gateway: "online" | "offline" | "unknown";
-  core: "online" | "offline" | "unknown";
-  version?: string;
-  onSelect: (key: string) => void;
+export function HomeDashboard({ items, width }: {
+  items: MenuItem[];
+  width: number;
 }) {
   return (
-    <box flexDirection="column" flexGrow={1}>
-      <ascii-font text="ATOM NEO" font="tiny" color={/* accent */} />
-      <StatusChips ... />
+    <box flexDirection="column" flexShrink={0}>
+      {width >= 100
+        ? <ascii-font text="ATOM NEO" font="tiny" color={/* accent */} />
+        : <text fg={/* accent */}>ATOM NEO</text>}
       <QuickCards ... />
     </box>
   );
 }
 ```
+
+`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
 
 规则（最终实现）：
 

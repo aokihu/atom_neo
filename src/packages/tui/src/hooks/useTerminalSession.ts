@@ -17,7 +17,7 @@ export function useTerminalSession(workspace: string, busy: boolean): void {
       return;
     }
     if (busySince.current !== null) {
-      if (Date.now() - busySince.current >= 5000) terminal.notify("Task finished", "ATOM NEO");
+      if (Date.now() - busySince.current >= 5000) terminal.notify("Task ended", "ATOM NEO");
       busySince.current = null;
     }
     terminal.idle("Ready");

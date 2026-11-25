@@ -49,7 +49,7 @@ test("notifies only when a chat task stayed busy for five seconds", async () => 
   await render(true);
   now = 16_000;
   await render(false);
-  expect(notifications).toEqual(["Task finished"]);
+  expect(notifications).toEqual(["Task ended"]);
 
   await act(async () => root.unmount());
   const clear = statuses[statuses.length - 1];

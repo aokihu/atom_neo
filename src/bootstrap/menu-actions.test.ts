@@ -141,6 +141,25 @@ describe("MenuActions adapter", () => {
     expect(readFileSync(join(target, ".env"), "utf8")).toBe("LATE=1\n");
   });
 
+  test("a new import preview expires the previous preview id", async () => {
+    const source = sandbox();
+    writeFileSync(join(source, ".env"), "TOKEN=test\n");
+    const archive = join(source, "backup.atombak");
+    await createMenuActions(source).exportBackup({ output: archive, password: "secret123" });
+
+    const target = sandbox();
+    const targetActions = createMenuActions(target);
+    const first = await targetActions.previewImport({ archive, envMode: "merge", password: "secret123" });
+    const second = await targetActions.previewImport({ archive, envMode: "merge", password: "secret123" });
+
+    await expect(targetActions.importBackup({
+      archive, envMode: "merge", password: "secret123", previewId: first.previewId,
+    })).rejects.toThrow("Import preview expired; preview again");
+    expect(await targetActions.importBackup({
+      archive, envMode: "merge", password: "secret123", previewId: second.previewId,
+    })).toContain("Imported");
+  });
+
   test("reads the core target from the runtime file", async () => {
     const dir = sandbox();
     publishRuntimeFile(dir, "core", {

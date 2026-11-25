@@ -191,7 +191,7 @@ Core-only / 需额外接入：
   - unified 视图
   - 行号 + 增删颜色
   - 无变更时直接保存
-  - 确认写入使用**预览时的 config.json 快照**，不重新读取覆盖外部修改
+  - 确认写入使用**预览时的 config.json 快照**；预览后的外部修改会被覆盖/丢弃，需要重新预览
 - Backup Import：
   - 选择归档后先显示 config/env diff
   - 预览返回 `previewId`；apply 前重新 plan 并比较 config/env，归档或目标变化时拒绝写入
@@ -390,3 +390,7 @@ Home `>=80` 列只用卡片导航；顶部 MenuStatus 已提供 workspace/Core/G
 - Program Status 全部带 `id: "atom"`，`clear` 只清理 Atom 记录。
 - Diff/诊断复制对 baseUrl 凭据/query 与 secret 字段值做脱敏。
 - 验证：`config-tui + tui-kit` 全量、全量 `bun test`、PTY 26 项、`typecheck`、`typecheck:node`、`docs:check`、`git diff --check` 均通过。
+- Home `>=80` 列 `MenuScreen` 使用 `brandTitle={false}`，dashboard 品牌唯一；`<80` 列保留 `ATOM NEO · Home`。
+- Import 预览采用单条策略：新 preview 清空旧 preview，旧 id 报 preview expired；取消后 Map 最多保留一条，不再增长。
+- 终端完成通知使用中性文案 `Task ended`（失败/取消也会结束）。
+- 剩余 MINOR（不阻塞）：preview 右侧滚动区未默认聚焦键盘；OSC52 在无系统剪贴板 fallback 的终端只走终端协议。

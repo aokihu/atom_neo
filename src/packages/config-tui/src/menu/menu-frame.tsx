@@ -155,7 +155,7 @@ export function MenuStatus({ workspace, gateway, core, breadcrumb }: {
 }
 
 /** Shared OpenTUI menu surface: frame, status header, list and keyboard navigation. */
-export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, children }: {
+export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, brandTitle = true, children }: {
   title: string;
   workspace: string;
   gateway: "online" | "offline" | "unknown";
@@ -177,6 +177,8 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   renderList?: boolean;
   /** Hide the right preview pane independently of the list. */
   showPreview?: boolean;
+  /** Prefix the window title with ATOM NEO; disable when the page owns the brand. */
+  brandTitle?: boolean;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -189,7 +191,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   const contentWidth = menuContentWidth(width);
   const versionText = version ? `v${version}` : "";
   const titleMax = Math.max(1, contentWidth - (versionText ? stringWidth(versionText) + 1 : 0));
-  const titleText = truncateByWidth(`ATOM NEO · ${title}`, titleMax);
+  const titleText = truncateByWidth(brandTitle ? `ATOM NEO · ${title}` : title, titleMax);
   const [selected, setSelected] = useState(initialSelection);
   const bounded = items.length === 0 ? 0 : Math.min(selected, items.length - 1);
   const split = width >= SPLIT_MIN_WIDTH;

@@ -40,6 +40,7 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
       items={ITEMS}
       renderList={!cardsPrimary}
       showPreview={!cardsPrimary}
+      brandTitle={!cardsPrimary}
       onSelect={onSelect}
       onBack={onBack}
       hint="↑/↓ move · Enter open · C copy workspace · Esc quit"
