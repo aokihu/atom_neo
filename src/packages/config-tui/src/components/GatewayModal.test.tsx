@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "@opentui/react";
 import { createTestRenderer } from "@opentui/core/testing";
+import { ThemeProvider } from "@atom-neo/tui-kit";
 import { listInstances, upsertInstance } from "@atom-neo/shared";
 import { GatewayModal } from "./GatewayModal";
 import type { GatewayInstanceActions, GatewayInstanceStatus } from "../gateway-status";
@@ -70,13 +71,15 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
   let backs = 0;
 
   await act(async () => root.render(
-    <GatewayModal
-      sandbox={sandbox}
-      port={3100}
-      gatewayActions={gatewayActions}
-      onSubmit={(port) => submitted.push(port)}
-      onBack={() => { backs += 1; }}
-    />,
+    <ThemeProvider theme="edex">
+      <GatewayModal
+        sandbox={sandbox}
+        port={3100}
+        gatewayActions={gatewayActions}
+        onSubmit={(port) => submitted.push(port)}
+        onBack={() => { backs += 1; }}
+      />
+    </ThemeProvider>,
   ));
   await settle();
 
@@ -218,6 +221,38 @@ test("check and logs keep local events, client checks, and delivery stages disti
   expect(modal.frame()).toContain("DIAGNOSTICS · alpha");
   expect(modal.frame()).toContain("delivery: retrying delivery");
   expect(diagnosticsReads).toBe(2);
+});
+
+test("diagnostics render the full event stream in a scrollable code view", async () => {
+  const { dir } = makeSandbox();
+  const events = Array.from({ length: 20 }, (_, index) => ({
+    at: `2026-11-15T00:00:${String(index).padStart(2, "0")}.000Z`,
+    stage: "delivery",
+    level: "info",
+    message: `event-${String(index).padStart(2, "0")}`,
+  }));
+  const server = startServer((request) => {
+    if (new URL(request.url).pathname.endsWith("/diagnostics")) {
+      return Response.json({
+        id: "alpha",
+        state: "running",
+        events,
+        client: { status: "ok", checks: [] },
+      });
+    }
+    return Response.json({ clients: [status({ source: { type: "directory", directory: "/clients/alpha" } })] });
+  });
+  writeRuntime(dir, server.url.toString());
+
+  const modal = await mountModal(dir);
+  await modal.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await modal.settle();
+  expect(modal.frame()).toContain("20 local event(s)");
+  expect(modal.frame()).toContain("event-00");
+
+  await modal.press("END");
+  await modal.settle();
+  expect(modal.frame()).toContain("event-19");
 });
 
 test("install, load with an optional id, and pack hand off to the CLI actions", async () => {

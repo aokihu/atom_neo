@@ -15,4 +15,5 @@ export type {
 } from "./modal";
 export { FieldInput } from "./components/FieldInput";
 export { SelectableRow } from "./components/SelectableRow";
+export { Spinner } from "./components/Spinner";
 export { ensureBunRuntimePluginSupport } from "./runtime-plugin-support";

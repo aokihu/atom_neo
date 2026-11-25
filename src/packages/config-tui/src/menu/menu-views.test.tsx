@@ -71,7 +71,7 @@ async function mount(element: ReactNode, options: { width?: number; height?: num
     }
     await settle();
   };
-  return { press, frame: setup.captureCharFrame };
+  return { press, settle, frame: setup.captureCharFrame };
 }
 
 test("session and backup screens use the split preview at 100 columns", async () => {
@@ -270,6 +270,36 @@ test("core server stop uses the controlled action and attach returns a launch", 
   expect(view.frame()).toContain("Core stopped");
   await view.press("ARROW_DOWN", "RETURN");
   expect(launches[0]).toEqual({ kind: "attach", sandbox: "/tmp/atom", host: "127.0.0.1", port: 3100 });
+});
+
+test("core stop shows a spinner while shutdown is pending and does not block", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let stopped = false;
+  const view = await mount(
+    <CoreServerView
+      workspace="/tmp/atom"
+      gateway="offline"
+      core="online"
+      actions={actions({
+        stopCore: async () => {
+          await pending;
+          stopped = true;
+        },
+        coreStatus: async () => stopped ? "offline" : "online",
+      })}
+      onLaunch={() => {}}
+      onBack={() => {}}
+      onRefreshStatus={() => {}}
+    />,
+  );
+
+  await view.press("ARROW_DOWN", "RETURN");
+  expect(view.frame()).toContain("Stopping Core…");
+
+  await act(async () => { release(); });
+  await view.settle();
+  expect(view.frame()).toContain("Core stopped.");
 });
 
 test("core server start launches only when offline", async () => {

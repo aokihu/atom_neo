@@ -28,9 +28,9 @@
 | `src/components/ProfilesModal.tsx` | 三档模型映射 |
 | `src/components/DecisionsModal.tsx` | 判定模式与 Fast 模型 |
 | `src/components/ThemeModal.tsx` | 主题选择 |
-| `src/components/ProjectModal.tsx` | 项目描述（first-run） |
+| `src/components/ProjectModal.tsx` | 项目描述（first-run）；用 `<markdown>` 预览写入 AGENTS.md 的段落 |
 | `src/components/ConfirmModal.tsx` | 保存前确认 |
-| `src/components/GatewayModal.tsx` | Gateway 实例列表、config-only 合并、supervisor 状态、诊断、start/stop/reload/register、install/load/pack、端口与编辑入口 |
+| `src/components/GatewayModal.tsx` | Gateway 实例列表、config-only 合并、supervisor 状态、诊断（可滚动 `<code>`）、start/stop/reload/register 长任务 spinner、install/load/pack、端口与编辑入口 |
 | `src/components/GatewayInstanceForm.tsx` | `manifest.config` 驱动实例表单；编辑态保留已配置 secret |
 | `src/components/SecretFieldInput.tsx` | 固定宽度 `••••••` 的单行 secret 输入；原始值只存在组件状态 |
 | `src/gateway-instance-form.ts` | 表单字段/默认值/enum/secret 切分的纯逻辑 |

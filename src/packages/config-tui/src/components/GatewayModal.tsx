@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { FieldInput, useTheme } from "@atom-neo/tui-kit";
+import { FieldInput, Spinner, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
 import { truncateByWidth, useMenuChrome } from "../menu/menu-frame";
+import { MenuScroll } from "../menu/menu-scroll";
 import { MenuSelect } from "../menu/menu-select";
 import { parsePort } from "../wizard-logic";
 import {
@@ -81,7 +82,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   onSubmit: (port: number) => void;
   onBack: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, syntaxStyle } = useTheme();
   const { version, breadcrumb: contextBreadcrumb } = useMenuChrome();
   const breadcrumb = breadcrumbOverride ?? contextBreadcrumb;
   const versionRight = version ? <text fg={colors.text.muted}>v{version}</text> : undefined;
@@ -94,6 +95,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   const [activeId, setActiveId] = useState<string>();
   const [diagnostics, setDiagnostics] = useState<GatewayDiagnostics>();
   const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState("");
 
   const active = clients?.find(client => client.id === activeId);
 
@@ -121,8 +123,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   };
 
   const runAction = async (action: "start" | "stop" | "reload" | "register") => {
-    if (!active) return;
+    if (!active || busy) return;
     setError("");
+    setBusy(`${action} ${active.id}…`);
     try {
       await gatewayAction(sandbox, action, active.id);
       await refresh();
@@ -130,6 +133,8 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       setNotice(`${action} ${active.id}: ok`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy("");
     }
   };
 
@@ -153,7 +158,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       setError("Gateway actions are unavailable in this context");
       return;
     }
+    if (busy) return;
     setError("");
+    setBusy(`${action} ${value}…`);
     try {
       const result = action === "install" ? await gatewayActions.install(value)
         : action === "load" ? await gatewayActions.load(value, id || undefined)
@@ -164,6 +171,8 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     } catch (err) {
       await refresh();
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy("");
     }
   };
 
@@ -240,6 +249,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         onClose={() => open("clients")}
         hint="Enter continue · Esc cancel"
       >
+        {busy ? <box marginBottom={1} flexShrink={0}><Spinner label={busy} /></box> : null}
         <FieldInput
           key={view}
           label={label}
@@ -267,6 +277,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     return (
       <Modal open title="ATOM NEO · LOAD CLIENT DIRECTORY" breadcrumb={breadcrumb}
         headerRight={versionRight} titleTruncate width={72} interactive={false} onClose={() => open("clients")} hint="Enter continue · Esc cancel">
+        {busy ? <box marginBottom={1} flexShrink={0}><Spinner label={busy} /></box> : null}
         <FieldInput
           key="load-id"
           label="Instance ID (optional)"
@@ -282,6 +293,22 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
 
   if (view === "check" || view === "logs") {
     const lines = diagnostics?.events ?? [];
+    const content = [
+      ...(view === "check"
+        ? [
+            `Client check: ${diagnostics?.client.status ?? "unknown"}`,
+            ...(diagnostics?.client.status === "ok"
+              ? diagnostics.client.checks.map(check => `  ${JSON.stringify(check)}`)
+              : []),
+            ...(diagnostics?.client.status === "unreachable"
+              ? [`Client diagnostics: ${diagnostics.client.error}`]
+              : []),
+            "",
+          ]
+        : []),
+      lines.length === 0 ? "No diagnostic events." : `${lines.length} local event(s)`,
+      ...lines.map(event => `${event.at} ${event.level} ${event.stage}: ${event.message}`),
+    ].join("\n");
     return (
       <Modal
         open
@@ -292,33 +319,16 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         width={96}
         height={20}
         onClose={() => open("actions")}
-        listLength={lines.length + 1}
-        selectedListIndex={0}
-        onListActivate={() => open("actions")}
-        hint="Enter/Esc back"
+        hint="PgUp/PgDn scroll · Esc back"
       >
-        <box flexDirection="column">
-          {view === "check" ? (
-            <text fg={colors.text.secondary}>
-              Client check: {diagnostics?.client.status ?? "unknown"}
-            </text>
-          ) : null}
-          {view === "check" && diagnostics?.client.status === "ok"
-            ? diagnostics.client.checks.map((check, index) => (
-              <text key={index} fg={colors.text.muted}>{`  ${JSON.stringify(check)}`}</text>
-            ))
-            : null}
-          {diagnostics?.client.status === "unreachable"
-            ? <text fg={colors.status.error}>Client diagnostics: {diagnostics.client.error}</text>
-            : null}
-          <text fg={colors.text.muted}>
-            {lines.length === 0 ? "No diagnostic events." : `${lines.length} local event(s)`}
-          </text>
-          {lines.slice(-12).map((event, index) => (
-            <text key={index} fg={event.level === "error" ? colors.status.error : colors.text.muted}>
-              {`${event.at} ${event.level} ${event.stage}: ${event.message}`}
-            </text>
-          ))}
+        <box flexDirection="column" flexGrow={1} minHeight={0}>
+          <MenuScroll height={14} width="100%" focusable focused>
+            {syntaxStyle ? (
+              <code content={content} syntaxStyle={syntaxStyle} selectable width="100%" />
+            ) : (
+              <text>{content}</text>
+            )}
+          </MenuScroll>
         </box>
       </Modal>
     );
@@ -348,6 +358,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
             <text fg={colors.status.error}>Manifest: {active.descriptionError}</text>
           ) : null}
           {lastError(active) ? <text fg={colors.status.error}>{lastError(active)}</text> : null}
+          {busy ? <box marginTop={1} flexShrink={0}><Spinner label={busy} /></box> : null}
           <box marginTop={1} flexDirection="column">
             <MenuSelect
               options={items.map(item => ({ key: item.key, label: item.label }))}
@@ -411,6 +422,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         {clients !== null && clients !== undefined && clients.length === 0 && !offline
           ? <text fg={colors.text.muted}>No configured clients.</text>
           : null}
+        {busy ? <box flexShrink={0}><Spinner label={busy} /></box> : null}
         <MenuSelect
           options={selectOptions}
           selected={Math.min(selected, Math.max(0, items.length - 1))}

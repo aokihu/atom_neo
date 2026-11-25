@@ -13,6 +13,7 @@ Depends only on `@atom-neo/shared`, OpenTUI, and React.
 | `src/modal/types.ts` | Shared Modal types (`ModalProps`, `ModalAction`, anchor types, `chrome`, `hint`) |
 | `src/components/FieldInput.tsx` | Single-line modal form field |
 | `src/components/SelectableRow.tsx` | `▸` + selected-background list row |
+| `src/components/Spinner.tsx` | Activity spinner + label; uses the renderer animation clock (paused under `NODE_ENV=test`) |
 
 ## Theme provider
 

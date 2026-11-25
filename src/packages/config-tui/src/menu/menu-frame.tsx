@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { stringWidth } from "@atom-neo/shared";
-import { FieldInput, Modal, useTheme } from "@atom-neo/tui-kit";
+import { FieldInput, Modal, Spinner, useTheme } from "@atom-neo/tui-kit";
 import type { ModalAction } from "@atom-neo/tui-kit";
 import { SecretFieldInput } from "../components/SecretFieldInput";
 import { MenuScroll } from "./menu-scroll";
@@ -303,12 +303,13 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   );
 }
 
-export function MenuPrompt({ title, label, value, placeholder, error, onSubmit, onCancel, hint }: {
+export function MenuPrompt({ title, label, value, placeholder, error, busyLabel, onSubmit, onCancel, hint }: {
   title: string;
   label: string;
   value: string;
   placeholder?: string;
   error?: string;
+  busyLabel?: string;
   onSubmit: (value: string) => void;
   onCancel: () => void;
   hint: string;
@@ -335,15 +336,17 @@ export function MenuPrompt({ title, label, value, placeholder, error, onSubmit, 
         onSubmit={onSubmit}
         onCancel={onCancel}
       />
+      {busyLabel ? <box marginTop={1}><Spinner label={busyLabel} /></box> : null}
     </Modal>
   );
 }
 
-export function MenuSecretPrompt({ title, label, placeholder, error, onSubmit, onCancel, hint }: {
+export function MenuSecretPrompt({ title, label, placeholder, error, busyLabel, onSubmit, onCancel, hint }: {
   title: string;
   label: string;
   placeholder?: string;
   error?: string;
+  busyLabel?: string;
   onSubmit: (value: string) => void;
   onCancel: () => void;
   hint: string;
@@ -369,14 +372,16 @@ export function MenuSecretPrompt({ title, label, placeholder, error, onSubmit, o
         onSubmit={onSubmit}
         onCancel={onCancel}
       />
+      {busyLabel ? <box marginTop={1}><Spinner label={busyLabel} /></box> : null}
     </Modal>
   );
 }
 
-export function MenuConfirm({ title, message, confirmLabel, onConfirm, onCancel }: {
+export function MenuConfirm({ title, message, confirmLabel, busyLabel, onConfirm, onCancel }: {
   title: string;
   message: string;
   confirmLabel: string;
+  busyLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -399,6 +404,7 @@ export function MenuConfirm({ title, message, confirmLabel, onConfirm, onCancel 
       hint="Tab/←/→ · Enter · Esc"
     >
       <text>{message}</text>
+      {busyLabel ? <box marginTop={1}><Spinner label={busyLabel} /></box> : null}
     </Modal>
   );
 }

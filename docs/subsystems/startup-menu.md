@@ -68,7 +68,8 @@ atom config gateway [--sandbox <path>]
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。
 - 修改 Workspace 会规范化绝对路径并更新后续页面使用的 sandbox；取消不写配置。
 - theme / Gateway port 是 MenuApp state；Wizard 保存/取消、端口编辑或 workspace 切换后通过 `refreshSettings()` 重新读取并渲染。
-- Gateway 进程状态来自 supervisor/admin API；平台检查来自 Client `/diagnostics`。
+- Gateway 进程状态来自 supervisor/admin API；平台检查来自 Client `/diagnostics`。Check/Diagnostics 使用可滚动、可选择的 `<code>` 呈现完整事件流，不再截断 12 行。
+- Core Stop、Gateway start/stop/reload/register/install、Backup Export/Import 在等待期间显示 spinner + 状态文本；没有真实进度时不伪造百分比。长任务仍可继续用 Esc/方向键操作，不冻结界面。
 - Core 离线时 History 显示不可用，提供 Start Server / Attach Server；不自行扫描 sandbox 伪造历史。
 
 ## 交互

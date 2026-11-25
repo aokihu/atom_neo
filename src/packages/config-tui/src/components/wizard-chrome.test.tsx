@@ -26,8 +26,10 @@ async function mountModal(element: ReactNode, options: { width?: number; withChr
     ? element
     : <MenuChromeProvider version="9.9.9">{element}</MenuChromeProvider>;
   await act(async () => root.render(<ThemeProvider theme="edex">{content}</ThemeProvider>));
-  await act(async () => { await Bun.sleep(10); });
-  await setup.renderOnce();
+  for (let index = 0; index < 4; index++) {
+    await act(async () => { await Bun.sleep(10); });
+    await setup.renderOnce();
+  }
   cleanup.push(async () => {
     await act(async () => root.unmount());
     setup.renderer.destroy();
@@ -75,6 +77,8 @@ test("ProjectModal uses unified title, version and width", async () => {
     <ProjectModal value="" onSubmit={() => {}} onBack={() => {}} />,
   );
   expect(frame).toContain("ATOM NEO · PROJECT INFORMATION");
+  expect(frame).toContain("AGENTS.md preview");
+  expect(frame).toContain("项目信息");
   assertChrome(frame, 64);
 });
 

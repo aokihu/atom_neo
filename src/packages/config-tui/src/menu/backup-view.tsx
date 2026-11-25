@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Spinner } from "@atom-neo/tui-kit";
 import { readEnvKeys, readJsonFile } from "../wizard-logic";
 import { buildConfigDiff } from "./config-diff";
 import { MenuConfirm, MenuPrompt, MenuScreen, MenuSecretPrompt } from "./menu-frame";
@@ -51,12 +52,16 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
   const [output, setOutput] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const runExport = (value?: string) => {
+    if (busy) return;
+    setBusy(true);
     void actions.exportBackup({ output: output || undefined, password: value })
       .then(message => onDone(message))
       .catch(caught => {
         setError(caught instanceof Error ? caught.message : String(caught));
+        setBusy(false);
         setStep("password");
       });
   };
@@ -89,6 +94,7 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
         label="Password (leave blank for plaintext)"
         placeholder="Leave blank for unencrypted export"
         error={error}
+        busyLabel={busy ? "Exporting archive…" : undefined}
         onSubmit={(value) => {
           if (!value) {
             setPassword("");
@@ -118,6 +124,7 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
         title={`${title} / Confirm password`}
         label="Confirm password"
         error={error}
+        busyLabel={busy ? "Exporting archive…" : undefined}
         onSubmit={(value) => {
           if (value !== password) {
             setError("Passwords do not match");
@@ -137,6 +144,7 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
       title={`${title} / Plaintext warning`}
       message="Export without a password? The archive will contain plaintext API keys."
       confirmLabel="Export plaintext"
+      busyLabel={busy ? "Exporting archive…" : undefined}
       onConfirm={() => runExport(undefined)}
       onCancel={() => setStep("password")}
     />
@@ -279,7 +287,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
         onBack={() => setStep("env")}
         hint="Preparing import preview… · Esc cancel"
       >
-        <text>Reading archive and comparing config.json/.env…</text>
+        <Spinner label="Reading archive and comparing config.json/.env…" />
       </MenuScreen>
     );
   }
@@ -290,6 +298,8 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
       diff={previewDiff}
       message={`Apply ${envMode} import to config.json/.env in ${workspace}?`}
       confirmLabel={busy ? "Importing…" : "Import"}
+      busy={busy}
+      busyLabel="Importing archive…"
       onConfirm={() => {
         if (busy) return;
         setBusy(true);

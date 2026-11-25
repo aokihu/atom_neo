@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Spinner } from "@atom-neo/tui-kit";
 import { MenuScreen } from "./menu-frame";
 import type { MenuPreview } from "./menu-frame";
 import type { MenuActions, MenuLaunch } from "./menu-types";
@@ -17,6 +18,7 @@ export function CoreServerView({ workspace, gateway, core, actions, onLaunch, on
   const [busy, setBusy] = useState(false);
 
   const stop = async () => {
+    if (busy) return;
     if (core !== "online") {
       setError("Core is offline.");
       return;
@@ -86,6 +88,8 @@ export function CoreServerView({ workspace, gateway, core, actions, onLaunch, on
       hint={busy ? "Stopping Core…" : "↑/↓ move · Enter open · Esc back"}
       error={error}
       notice={notice}
-    />
+    >
+      {busy ? <Spinner label="Stopping Core…" /> : null}
+    </MenuScreen>
   );
 }

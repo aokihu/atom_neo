@@ -7,7 +7,7 @@ export function ProjectModal({ value, onSubmit, onBack }: {
   onSubmit: (description: string) => void;
   onBack: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, syntaxStyle } = useTheme();
   const { version } = useMenuChrome();
   return (
     <Modal
@@ -27,6 +27,16 @@ export function ProjectModal({ value, onSubmit, onBack }: {
         onSubmit={onSubmit}
         onCancel={onBack}
       />
+      {syntaxStyle ? (
+        <box marginTop={1} flexDirection="column">
+          <text fg={colors.text.muted}>AGENTS.md preview</text>
+          <markdown
+            content={`## 项目信息\n\n${value.trim() || "_No description yet._"}`}
+            syntaxStyle={syntaxStyle}
+            fg={colors.text.primary}
+          />
+        </box>
+      ) : null}
     </Modal>
   );
 }
