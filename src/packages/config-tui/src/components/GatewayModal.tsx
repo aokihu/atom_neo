@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { FieldInput, SelectableRow, useTheme } from "@atom-neo/tui-kit";
+import { FieldInput, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
-import { useMenuChrome } from "../menu/menu-frame";
+import { truncateByWidth, useMenuChrome } from "../menu/menu-frame";
+import { MenuSelect } from "../menu/menu-select";
 import { parsePort } from "../wizard-logic";
 import {
   fetchGatewayDiagnostics,
@@ -334,20 +335,6 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         titleTruncate
         width={80}
         onClose={() => open("clients")}
-        listLength={items.length}
-        selectedListIndex={selected}
-        onListNavigate={setSelected}
-        onListActivate={(index) => {
-          const key = items[index]?.key;
-          if (key === "back") open("clients");
-          else if (key === "start" || key === "stop" || key === "reload" || key === "register") void runAction(key);
-          else if (key === "check" || key === "logs") void showDiagnostics(key);
-          else if (key === "edit") open("edit");
-          else if (key === "pack") {
-            setDraft(active.source.type === "directory" ? active.source.directory : "");
-            open("pack");
-          }
-        }}
         hint="↑/↓ select · Enter choose · Esc back"
       >
         <box flexDirection="column">
@@ -362,9 +349,25 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
           ) : null}
           {lastError(active) ? <text fg={colors.status.error}>{lastError(active)}</text> : null}
           <box marginTop={1} flexDirection="column">
-            {items.map((item, index) => (
-              <SelectableRow key={item.key} selected={index === selected} label={item.label} />
-            ))}
+            <MenuSelect
+              options={items.map(item => ({ key: item.key, label: item.label }))}
+              selected={Math.min(selected, Math.max(0, items.length - 1))}
+              onSelectionChange={(index) => setSelected(index)}
+              onActivate={(index) => {
+                const key = items[index]?.key;
+                if (key === "back") open("clients");
+                else if (key === "start" || key === "stop" || key === "reload" || key === "register") void runAction(key);
+                else if (key === "check" || key === "logs") void showDiagnostics(key);
+                else if (key === "edit") open("edit");
+                else if (key === "pack") {
+                  setDraft(active.source.type === "directory" ? active.source.directory : "");
+                  open("pack");
+                }
+              }}
+              height={Math.min(10, Math.max(1, items.length))}
+              width="100%"
+              showDescription={false}
+            />
           </box>
           {error ? <text fg={colors.status.error}>{error}</text> : null}
           {notice ? <text fg={colors.status.success ?? colors.text.muted}>{notice}</text> : null}
@@ -382,6 +385,12 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     { key: "port", label: "Gateway port" },
     { key: "back", label: "‹ back" },
   ];
+  // Native Select has no separate trailing column; fold details into one
+  // truncated name so status/platform/source never wrap to a second row.
+  const selectOptions = items.map(item => ({
+    key: item.key,
+    label: truncateByWidth(item.detail ? `${item.label} · ${item.detail}` : item.label, 88),
+  }));
 
   return (
     <Modal
@@ -393,23 +402,6 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       width={96}
       height={22}
       onClose={onBack}
-      listLength={items.length}
-      selectedListIndex={selected}
-      onListNavigate={setSelected}
-      onListActivate={(index) => {
-        const item = items[index];
-        if (!item) return;
-        if (item.key === "back") onBack();
-        else if (item.key === "refresh") void refresh();
-        else if (item.key === "install" || item.key === "load" || item.key === "pack") {
-          setDraft("");
-          open(item.key === "load" ? "load-dir" : item.key);
-        } else if (item.key === "port") open("port");
-        else if (item.key.startsWith(CLIENT_KEY_PREFIX)) {
-          setActiveId(item.key.slice(CLIENT_KEY_PREFIX.length));
-          open("actions");
-        }
-      }}
       hint="↑/↓ select · Enter open · Esc back"
     >
       <box flexDirection="column">
@@ -419,16 +411,28 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         {clients !== null && clients !== undefined && clients.length === 0 && !offline
           ? <text fg={colors.text.muted}>No configured clients.</text>
           : null}
-        {items.map((item, index) => (
-          <SelectableRow
-            key={item.key}
-            selected={index === selected}
-            label={item.label}
-            labelWidth={item.detail ? 18 : undefined}
-            detail={item.detail}
-            truncate
-          />
-        ))}
+        <MenuSelect
+          options={selectOptions}
+          selected={Math.min(selected, Math.max(0, items.length - 1))}
+          onSelectionChange={(index) => setSelected(index)}
+          onActivate={(index) => {
+            const item = items[index];
+            if (!item) return;
+            if (item.key === "back") onBack();
+            else if (item.key === "refresh") void refresh();
+            else if (item.key === "install" || item.key === "load" || item.key === "pack") {
+              setDraft("");
+              open(item.key === "load" ? "load-dir" : item.key);
+            } else if (item.key === "port") open("port");
+            else if (item.key.startsWith(CLIENT_KEY_PREFIX)) {
+              setActiveId(item.key.slice(CLIENT_KEY_PREFIX.length));
+              open("actions");
+            }
+          }}
+          height={Math.min(10, Math.max(1, items.length))}
+          width="100%"
+          showDescription={false}
+        />
         {error ? <text fg={colors.status.error}>{error}</text> : null}
         {notice ? <text fg={colors.text.muted}>{notice}</text> : null}
       </box>

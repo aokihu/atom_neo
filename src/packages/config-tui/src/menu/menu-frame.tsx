@@ -2,9 +2,11 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { stringWidth } from "@atom-neo/shared";
-import { FieldInput, Modal, SelectableRow, useTheme } from "@atom-neo/tui-kit";
+import { FieldInput, Modal, useTheme } from "@atom-neo/tui-kit";
 import type { ModalAction } from "@atom-neo/tui-kit";
 import { SecretFieldInput } from "../components/SecretFieldInput";
+import { MenuScroll } from "./menu-scroll";
+import { MenuSelect } from "./menu-select";
 
 const MENU_WIDTH = 96;
 const ELLIPSIS = "…";
@@ -173,9 +175,6 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   const titleText = truncateByWidth(`ATOM NEO · ${title}`, titleMax);
   const [selected, setSelected] = useState(initialSelection);
   const bounded = items.length === 0 ? 0 : Math.min(selected, items.length - 1);
-  const maxVisible = 10;
-  const windowStart = Math.max(0, Math.min(bounded - maxVisible + 1, items.length - maxVisible));
-  const visibleItems = items.slice(windowStart, windowStart + maxVisible);
   const split = width >= SPLIT_MIN_WIDTH;
   const showInlineDetail = width >= 64 && !split;
   const selectedItem = items[bounded];
@@ -183,33 +182,21 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   const selectedPreview = selectedItem
     ? preview?.(selectedItem) ?? defaultPreview(selectedItem, hint)
     : undefined;
-  const renderRows = (detail: boolean) => {
-    return (
-      <>
-        {items.length === 0
-          ? <text fg={colors.text.muted}>No items.</text>
-          : visibleItems.map((item, offset) => {
-            const index = windowStart + offset;
-            const hasDetail = detail && Boolean(item.detail?.trim());
-            const labelMax = split ? NAV_WIDTH - 4 : hasDetail ? 24 : Math.max(4, contentWidth - 4);
-            const detailMax = hasDetail ? Math.max(1, contentWidth - labelMax - 3) : 0;
-            return (
-              <SelectableRow
-                key={item.key}
-                selected={index === bounded}
-                label={truncateByWidth(item.label, labelMax)}
-                labelWidth={labelMax}
-                detail={hasDetail ? truncateByWidth(item.detail ?? "", detailMax) : undefined}
-                truncate
-              />
-            );
-          })}
-        {items.length > maxVisible
-          ? <text fg={colors.text.muted} wrapMode="none" truncate>{`${windowStart + 1}-${windowStart + visibleItems.length} of ${items.length}`}</text>
-          : null}
-      </>
-    );
-  };
+  const selectWidth = split ? NAV_WIDTH - 2 : Math.max(8, contentWidth - 2);
+  const selectHeight = split
+    ? Math.min(10, Math.max(1, items.length))
+    : Math.min(Math.max(1, items.length), Math.max(4, menuHeight - 8));
+  const textWidth = selectWidth - (items.length > selectHeight ? 4 : 3);
+  const labelMax = Math.max(4, textWidth);
+  // Select descriptions render on a second line; keep the existing one-line
+  // single-column contract by folding detail into the truncated label.
+  const selectOptions = items.map(item => ({
+    key: item.key,
+    label: truncateByWidth(
+      showInlineDetail && item.detail?.trim() ? `${item.label} · ${item.detail}` : item.label,
+      labelMax,
+    ),
+  }));
 
   useEffect(() => {
     setSelected(initialSelection);
@@ -235,13 +222,6 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
       titlePadding={0}
       contentPaddingX={0}
       interactive={!suspended}
-      listLength={Math.max(1, items.length)}
-      selectedListIndex={bounded}
-      onListNavigate={(index) => setSelected(index)}
-      onListActivate={(index) => {
-        const item = items[index];
-        if (item) onSelect(item.key);
-      }}
       onClose={onBack}
       hint={truncateByWidth(hint, contentWidth)}
     >
@@ -251,7 +231,19 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
         {split ? (
           <box flexDirection="row" flexGrow={1} minHeight={0} alignItems="stretch">
             <box width={NAV_WIDTH} flexDirection="column">
-              {renderRows(false)}
+              <MenuSelect
+                options={selectOptions}
+                selected={bounded}
+                onSelectionChange={(index) => setSelected(index)}
+                onActivate={(index) => {
+                  const item = items[index];
+                  if (item) onSelect(item.key);
+                }}
+                height={selectHeight}
+                width={selectWidth}
+                focused={!suspended}
+                showDescription={false}
+              />
             </box>
             <box
               flexGrow={1}
@@ -263,11 +255,27 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
               borderColor={colors.border.default}
               paddingLeft={2}
             >
-              {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
+              <MenuScroll flexGrow={1}>
+                {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
+              </MenuScroll>
             </box>
           </box>
         ) : (
-          <box flexDirection="column">{renderRows(showInlineDetail)}</box>
+          <box flexDirection="column">
+            <MenuSelect
+              options={selectOptions}
+              selected={bounded}
+              onSelectionChange={(index) => setSelected(index)}
+              onActivate={(index) => {
+                const item = items[index];
+                if (item) onSelect(item.key);
+              }}
+              height={selectHeight}
+              width={selectWidth}
+              focused={!suspended}
+              showDescription={false}
+            />
+          </box>
         )}
         {error ? <box marginTop={1}><text fg={colors.status.error}>{error}</text></box> : null}
         {notice ? <box marginTop={1}><text fg={colors.status.success}>{notice}</text></box> : null}

@@ -205,8 +205,7 @@ test("long history lists keep the selection visible", async () => {
     />,
   );
   for (let index = 0; index < 20; index++) await view.press("ARROW_DOWN");
-  expect(view.frame()).toContain("session-20");
-  expect(view.frame()).toContain("12-21 of 32");
+  expect(view.frame()).toContain("▶ session-20");
   expect(view.frame()).not.toContain("session-00");
 });
 

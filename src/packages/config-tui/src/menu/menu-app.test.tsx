@@ -403,7 +403,7 @@ function assertFullHeightDivider(frame: string, leftText: string) {
 
 test.each([26, 40])("100-column Home divider spans the full body at %i rows", async (height) => {
   const app = await mount({ height });
-  assertFullHeightDivider(app.frame(), "▸ Session");
+  assertFullHeightDivider(app.frame(), "▶ Session");
   expect(app.frame()).toContain("Quit");
 });
 

@@ -15,6 +15,13 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 | Backup | Export / Import 表单，复用 `bootstrap/backup` |
 | WorkspaceGate | Enter 继续 · C / Change workspace 进入路径编辑 · Esc 返回 |
 
+## 组件
+
+- `menu-select.tsx`：OpenTUI 原生 `<select>` 封装；菜单列表、Gateway clients/actions 共用。
+- `menu-scroll.tsx`：OpenTUI 原生 `<scrollbox>` 封装；preview、日志、diff 等长内容共用。
+- `menu-frame.tsx`：统一 Modal/状态栏/列表/预览；不再维护手写 10 行窗口。
+- `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片（M2）。
+
 ## 边界
 
 - 单一 workspace，顶部显示 workspace / Gateway / Core 状态。
@@ -27,6 +34,8 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 ## 测试
 
 - `menu-app.test.tsx`：Home、workspace gate/C、扁平 Configure、embedded Wizard、Save & Exit、workspace 覆盖层、failure/Quit、100/64/40 顶栏。
+- `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
+- `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。
 - `menu-views.test.tsx`：长列表滚动、长路径省略、History 删除确认键盘隔离/attached 保护、Core Server start/stop/attach。
 - `configure-view.test.tsx`：扁平 Configure 的 `buildMenuItems` / `describeSelection`。
 - `menu-frame.test.ts`：`menuContentWidth` / `truncateByWidth` / `truncateMiddle` 的显示宽度、CJK、emoji、组合字符与中部省略。

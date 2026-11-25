@@ -60,7 +60,8 @@ atom config gateway [--sandbox <path>]
 - 仅 Gateway 真实配置、Workspace、Providers、Theme 显示多段父级 breadcrumb。GatewayModal / Workspace `MenuPrompt` 在 breadcrumb 下直接显示各自内容；只有 MenuScreen 页面显示 workspace + Gateway/Core 状态。
 - 标题、breadcrumb、workspace 使用同一左缩进；宽度按 `@atom-neo/shared` 的 `stringWidth` 计算。标题先按可用宽度截断并保留完整版本号，breadcrumb 单行截断，workspace 在扣除 `workspace: ` 前缀后中部省略。64/40 列下标题+版本、breadcrumb、workspace、Gateway/Core 状态均保持单行。
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
-- MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。长列表保持 10 行窗口滚动。
+- MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
+- 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
 - Configure 使用同一个 MenuScreen/预览逻辑，Workspace 编辑为覆盖层，不卸载 embedded WizardApp。确认切换 workspace 视为放弃未保存设置并从新 workspace 重新加载（WizardApp 重挂载）；取消则保持原 workspace 与 wizard state。路径未变化时直接关闭覆盖层。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。
@@ -76,7 +77,7 @@ atom config gateway [--sandbox <path>]
 - `Del` 在 History 删除选中 session：先弹 `MenuConfirm`，取消不得调用删除 API；active 或 attached session 在 UI 与 Core 双重拒绝。
 - `Ctrl+C`/`Ctrl+D` 退出；非 TTY 由 `startMenuApp` 明确报错，不静默降级。
 - 错误内联显示，不退出菜单；取消/返回不写 config、`.env` 或 history。
-- 当前项用 `▸` 标记；列表超过 10 项时按选中项滚动窗口，选中项始终可见；列表空状态明确显示。
+- 当前项用原生 Select 的 `▶` 标记；超过视口时由 Select 自身滚动并显示滚动指示，选中项始终可见；列表空状态明确显示。
 
 ## Gateway 快捷入口与真实入口
 
