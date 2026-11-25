@@ -9,13 +9,15 @@
 | `src/app.tsx` | 创建 Wizard renderer；注入 `GatewayInstanceActions`；首次运行取消与退出 |
 | `src/menu/menu-app.tsx` | 统一 OpenTUI MenuApp；Home/Session/Gateway/Configure/Backup 路由、workspace、theme 与 Gateway port state |
 | `src/menu/menu-routes.ts` | 路由类型与无配置时的 Workspace 重定向 |
-| `src/menu/menu-home.tsx` | Home 菜单 |
-| `src/menu/menu-frame.tsx` | 响应式左右分栏、preview、列表窗口滚动、状态头、路径省略、表单/secret/确认通用 UI |
+| `src/menu/menu-home.tsx` / `home-dashboard.tsx` | Home 菜单与命令甲板：ASCIIFont、状态 chip、快捷卡片 |
+| `src/menu/menu-frame.tsx` | 响应式左右分栏、preview、原生列表/状态头、路径省略、表单/secret/确认通用 UI |
+| `src/menu/menu-select.tsx` / `menu-scroll.tsx` | 原生 OpenTUI Select / ScrollBox 唯一封装点 |
+| `src/menu/config-diff.ts` / `menu-diff.tsx` | 白名单 config/`.env` key diff 与 Save/Import 预览确认 |
 | `src/menu/configure-view.tsx` | 扁平 Configure、左导航/右详情、wizard 菜单项与 `describeSelection` |
 | `src/menu/menu-types.ts` | `MenuActions` / `SessionSummary` / `MenuLaunch` 注入契约 |
 | `src/menu/workspace-gate.tsx` | 顶级 Gateway 快捷入口的 workspace 确认（Enter / C / Esc） |
 | `src/menu/session-view.tsx` / `history-view.tsx` / `core-server-view.tsx` | Session、History（删除确认/attached 保护）、Core Server |
-| `src/menu/backup-view.tsx` | Export/Import 表单；遮罩密码、短密码拒绝、明文警告；复用 bootstrap backup actions |
+| `src/menu/backup-view.tsx` | Export/Import 表单；遮罩密码、短密码拒绝、明文警告；Import 在 apply 前显示 config/`.env` key diff；复用 bootstrap backup actions |
 | `src/menu/start-menu-app.tsx` | MenuApp renderer 生命周期与非 TTY 错误 |
 | `src/wizard-logic.ts` | 配置文件读写、字段校验等纯逻辑入口 |
 | `src/components/WizardApp.tsx` | reducer 编排、视图组合、保存流程 |
@@ -53,4 +55,4 @@ bun test src/packages/config-tui/src
 bun run --cwd src/packages/config-tui typecheck
 ```
 
-重点：`menu/menu-app.test.tsx`（路由、theme/port 刷新、失败反馈、WorkspaceGate C、Wizard 返回与内部 Gateway 入口、Home 无 breadcrumb、64/40 列顶栏与深路径 breadcrumb）、`menu/menu-views.test.tsx`（长列表滚动、路径省略、History 删除确认键盘隔离/attached 保护、Core 启停）、`menu/menu-frame.test.ts`（`menuContentWidth` / `truncateByWidth` / `truncateMiddle` 的显示宽度、CJK、emoji、组合字符）、`menu/configure-view.test.tsx`（扁平 Configure 菜单）、`components/wizard-chrome.test.tsx`（Confirm/ApiKey/Models/Project chrome）、`menu/backup-view.test.tsx`（遮罩密码、短密码、明文警告、加密导入）、`gateway-instance-form.test.ts`（secret 遮罩/编辑/提交）、`gateway-status.test.ts`（admin 请求/诊断/保存）、`components/GatewayModal.test.tsx`（离线/列表/操作/重载错误/编辑）。
+重点：`menu/menu-app.test.tsx`（路由、theme/port 刷新、失败反馈、WorkspaceGate C、Wizard 返回与内部 Gateway 入口、Home 甲板 100/64/40、Save & Exit diff/取消/无变化、64/40 列顶栏与深路径 breadcrumb）、`menu/menu-views.test.tsx`（长列表滚动、路径省略、History 删除确认键盘隔离/attached 保护、Core 启停）、`menu/menu-select.test.tsx` / `menu-scroll.test.tsx`（原生选择/滚动键盘）、`menu/menu-frame.test.ts`（`menuContentWidth` / `truncateByWidth` / `truncateMiddle` 的显示宽度、CJK、emoji、组合字符）、`menu/config-diff.test.ts`（白名单字段、env key-only、secret 不出现）、`menu/configure-view.test.tsx`（扁平 Configure 菜单）、`components/wizard-chrome.test.tsx`（Confirm/ApiKey/Models/Project chrome）、`menu/backup-view.test.tsx`（遮罩密码、短密码、明文警告、加密导入、Import diff/取消）、`gateway-instance-form.test.ts`（secret 遮罩/编辑/提交）、`gateway-status.test.ts`（admin 请求/诊断/保存）、`components/GatewayModal.test.tsx`（离线/列表/操作/重载错误/编辑）。

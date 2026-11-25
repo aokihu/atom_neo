@@ -22,6 +22,12 @@ export type BackupImportInput = {
   password?: string;
 };
 
+export type BackupImportPreview = {
+  config: Record<string, unknown>;
+  envKeys: string[];
+  envAction: "merged" | "replaced" | "unchanged";
+};
+
 /** Injected by bootstrap; config-tui must not import bootstrap modules. */
 export type MenuActions = {
   theme: string;
@@ -42,6 +48,7 @@ export type MenuActions = {
   deleteSession: (sessionId: string) => Promise<void>;
   stopCore: () => Promise<void>;
   exportBackup: (input: BackupExportInput) => Promise<string>;
+  previewImport: (input: BackupImportInput) => Promise<BackupImportPreview>;
   importBackup: (input: BackupImportInput) => Promise<string>;
   /** Returns a validation error, or undefined when the password is acceptable. */
   validateBackupPassword: (password: string) => string | undefined;

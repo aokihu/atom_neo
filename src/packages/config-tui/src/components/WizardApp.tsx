@@ -1,8 +1,10 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { ThemeProvider } from "@atom-neo/tui-kit";
 import type { ModelEdit } from "./ModelsModal";
 import type { GatewayInstanceActions } from "../gateway-status";
-import { commit, finalizeEdit } from "../wizard-logic";
+import { buildConfigDiff } from "../menu/config-diff";
+import { MenuDiffConfirm } from "../menu/menu-diff";
+import { buildConfigUpdate, commit, finalizeEdit, readEnvKeys, readJsonFile } from "../wizard-logic";
 import type { WizardMode } from "../wizard-logic";
 import { allowDecisionProviders, createWizardUiState, resolveView, wizardReducer } from "../wizard/wizard-reducer";
 import type { WizardInitialView } from "../wizard/wizard-reducer";
@@ -31,6 +33,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
   chrome?: WizardChrome;
 }) {
   const [ui, dispatch] = useReducer(wizardReducer, undefined, () => createWizardUiState(mode, sandboxPath, initialView));
+  const [saveDiff, setSaveDiff] = useState<string>();
   const { wizard, pending } = ui;
   const view = resolveView(ui);
   const allowJev = allowDecisionProviders(ui);
@@ -41,10 +44,29 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
     return true;
   };
 
-  const save = () => {
+  const finishSave = () => {
     commit(sandboxPath, wizard);
     dispatch({ type: "confirm-back" });
     onComplete();
+  };
+
+  const save = () => {
+    if (mode === "config") {
+      const existing = readJsonFile(`${sandboxPath}/config.json`) ?? {};
+      const envBeforeKeys = Object.keys(readEnvKeys(`${sandboxPath}/.env`));
+      const envAfterKeys = [...new Set([...envBeforeKeys, ...Object.keys(wizard.envKeys)])];
+      const diff = buildConfigDiff({
+        before: existing,
+        after: buildConfigUpdate(existing, wizard),
+        envBeforeKeys,
+        envAfterKeys,
+      });
+      if (diff) {
+        setSaveDiff(diff);
+        return;
+      }
+    }
+    finishSave();
   };
 
   const embedded = mode === "config" && chrome !== undefined;
@@ -71,7 +93,29 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
         />
       ) : null}
       <WizardProviderViews {...views} onModelsSubmit={submitModels} />
-      <WizardSettingsViews {...views} sandboxPath={sandboxPath} gatewayActions={gatewayActions} onSave={save} chrome={chrome} />
+      {saveDiff ? (
+        <MenuDiffConfirm
+          title="SAVE & EXIT"
+          diff={saveDiff}
+          confirmLabel="Save"
+          onConfirm={() => {
+            setSaveDiff(undefined);
+            finishSave();
+          }}
+          onCancel={() => {
+            setSaveDiff(undefined);
+            dispatch({ type: "confirm-back" });
+          }}
+        />
+      ) : (
+        <WizardSettingsViews
+          {...views}
+          sandboxPath={sandboxPath}
+          gatewayActions={gatewayActions}
+          onSave={save}
+          chrome={chrome}
+        />
+      )}
       <WizardQuitConfirm
         open={ui.quitConfirm}
         onQuit={onAbort}

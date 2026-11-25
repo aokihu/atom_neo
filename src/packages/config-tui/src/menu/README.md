@@ -21,6 +21,8 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - `menu-scroll.tsx`：OpenTUI 原生 `<scrollbox>` 封装；preview、日志、diff 等长内容共用。
 - `menu-frame.tsx`：统一 Modal/状态栏/列表/预览；不再维护手写 10 行窗口。
 - `home-dashboard.tsx`：Home 品牌字、状态 chip 与快捷卡片；卡片通过 `useMenuSelection` 同步原生列表选中，路由仍由 `MenuScreen` 的 Enter/点击触发。
+- `config-diff.ts`：白名单 config/`.env` key unified diff；`menu-diff.tsx` 是 Save & Exit 与 Backup Import 共用的确认预览。
+- `menu-commit` 相关的纯合并逻辑位于 `wizard/wizard-commit.ts` 的 `buildConfigUpdate`，预览与实际写入共用同一规则。
 
 ## 边界
 
@@ -36,6 +38,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - `menu-app.test.tsx`：Home、workspace gate/C、扁平 Configure、embedded Wizard、Save & Exit、workspace 覆盖层、failure/Quit、100/64/40 顶栏。
 - `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
 - `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。
+- `config-diff.test.ts`：白名单字段、env key-only、无变化空 diff、secret 不出现。
 - `menu-views.test.tsx`：长列表滚动、长路径省略、History 删除确认键盘隔离/attached 保护、Core Server start/stop/attach。
 - `configure-view.test.tsx`：扁平 Configure 的 `buildMenuItems` / `describeSelection`。
 - `menu-frame.test.ts`：`menuContentWidth` / `truncateByWidth` / `truncateMiddle` 的显示宽度、CJK、emoji、组合字符与中部省略。

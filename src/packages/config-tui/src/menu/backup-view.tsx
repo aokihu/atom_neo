@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { readEnvKeys, readJsonFile } from "../wizard-logic";
+import { buildConfigDiff } from "./config-diff";
 import { MenuConfirm, MenuPrompt, MenuScreen, MenuSecretPrompt } from "./menu-frame";
 import type { MenuPreview } from "./menu-frame";
+import { MenuDiffConfirm } from "./menu-diff";
 import type { MenuActions } from "./menu-types";
 
 export function BackupView({ workspace, gateway, core, notice, onExport, onImport, onBack }: {
@@ -140,7 +143,7 @@ export function BackupExportView({ actions, title, onDone, onBack }: {
   );
 }
 
-type ImportStep = "archive" | "password" | "env" | "confirm";
+type ImportStep = "archive" | "password" | "env" | "preview";
 
 export function BackupImportView({ actions, workspace, gateway, core, title, onDone, onBack }: {
   actions: MenuActions;
@@ -158,6 +161,34 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
   const [envMode, setEnvMode] = useState<"merge" | "replace">("merge");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [previewDiff, setPreviewDiff] = useState("");
+  const [previewReady, setPreviewReady] = useState(false);
+
+  const beginPreview = (mode: "merge" | "replace") => {
+    setEnvMode(mode);
+    setStep("preview");
+    setBusy(true);
+    setPreviewReady(false);
+    setPreviewDiff("");
+    setError("");
+    const before = readJsonFile(`${workspace}/config.json`) ?? {};
+    const envBeforeKeys = Object.keys(readEnvKeys(`${workspace}/.env`));
+    void actions.previewImport({ archive, envMode: mode, password: password || undefined })
+      .then(result => {
+        setPreviewDiff(buildConfigDiff({
+          before,
+          after: result.config,
+          envBeforeKeys,
+          envAfterKeys: result.envKeys,
+        }));
+        setPreviewReady(true);
+      })
+      .catch(caught => {
+        setError(caught instanceof Error ? caught.message : String(caught));
+        setStep(encrypted ? "password" : "archive");
+      })
+      .finally(() => setBusy(false));
+  };
 
   if (step === "archive") {
     return (
@@ -228,8 +259,7 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
             setStep(encrypted ? "password" : "archive");
             return;
           }
-          setEnvMode(key === "replace" ? "replace" : "merge");
-          setStep("confirm");
+          beginPreview(key === "replace" ? "replace" : "merge");
         }}
         onBack={() => setStep(encrypted ? "password" : "archive")}
         hint="↑/↓ move · Enter continue · Esc back"
@@ -237,26 +267,42 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
     );
   }
 
+  if (!previewReady) {
+    return (
+      <MenuScreen
+        title={`${title} / Preview`}
+        workspace={workspace}
+        gateway={gateway}
+        core={core}
+        items={[{ key: "cancel", label: "‹ Cancel" }]}
+        onSelect={() => setStep("env")}
+        onBack={() => setStep("env")}
+        hint="Preparing import preview… · Esc cancel"
+      >
+        <text>Reading archive and comparing config.json/.env…</text>
+      </MenuScreen>
+    );
+  }
+
   return (
-    <>
-      <MenuConfirm
-        title={title}
-        message={`Overwrite config.json/.env in ${workspace} from ${archive}?`}
-        confirmLabel={busy ? "Importing…" : "Import"}
-        onConfirm={() => {
-          if (busy) return;
-          setBusy(true);
-          setError("");
-          void actions.importBackup({ archive, envMode, password: password || undefined })
-            .then(message => onDone(message))
-            .catch(caught => {
-              setError(caught instanceof Error ? caught.message : String(caught));
-              setStep(encrypted ? "password" : "archive");
-            })
-            .finally(() => setBusy(false));
-        }}
-        onCancel={() => setStep("env")}
-      />
-    </>
+    <MenuDiffConfirm
+      title={`${title} · ${envMode === "replace" ? "REPLACE" : "MERGE"}`}
+      diff={previewDiff}
+      message={`Apply ${envMode} import to config.json/.env in ${workspace}?`}
+      confirmLabel={busy ? "Importing…" : "Import"}
+      onConfirm={() => {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        void actions.importBackup({ archive, envMode, password: password || undefined })
+          .then(message => onDone(message))
+          .catch(caught => {
+            setError(caught instanceof Error ? caught.message : String(caught));
+            setStep(encrypted ? "password" : "archive");
+          })
+          .finally(() => setBusy(false));
+      }}
+      onCancel={() => setStep("env")}
+    />
   );
 }

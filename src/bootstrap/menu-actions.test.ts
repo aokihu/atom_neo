@@ -103,6 +103,12 @@ describe("MenuActions adapter", () => {
 
     const target = sandbox();
     const targetActions = createMenuActions(target);
+    const preview = await targetActions.previewImport({
+      archive, envMode: "replace", password: "secret123",
+    });
+    expect(preview.config).toMatchObject({ providers: {}, gateway: { port: 3000 } });
+    expect(preview.envKeys).toEqual(["TOKEN"]);
+    expect(preview.envAction).toBe("replaced");
     expect(await targetActions.importBackup({
       archive, envMode: "replace", password: "secret123",
     })).toContain("Imported");

@@ -36,6 +36,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     deleteSession: async () => {},
     stopCore: async () => {},
     exportBackup: async () => "",
+    previewImport: async () => ({ config: {}, envKeys: [], envAction: "unchanged" }),
     importBackup: async () => "",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),

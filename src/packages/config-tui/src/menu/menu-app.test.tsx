@@ -6,7 +6,7 @@ import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "@opentui/react";
 import { createTestRenderer } from "@opentui/core/testing";
-import { stringWidth } from "@atom-neo/shared";
+import { DEFAULT_PROFILES, stringWidth } from "@atom-neo/shared";
 import { MenuApp } from "./menu-app";
 import { MenuChromeProvider, MenuScreen, menuContentWidth } from "./menu-frame";
 import { breadcrumbFor } from "./menu-routes";
@@ -42,6 +42,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     deleteSession: async () => {},
     stopCore: async () => {},
     exportBackup: async () => "exported",
+    previewImport: async () => ({ config: {}, envKeys: [], envAction: "unchanged" }),
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
@@ -331,6 +332,9 @@ test("Configure Theme stays open while selecting themes and saves on Save & Exit
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+  expect(app.frame()).toContain('tui.theme: "nord"');
+  await app.press("RETURN");
   expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("nord");
 });
 
@@ -617,7 +621,45 @@ test("Save & Exit stays on Configure and shows Saved", async () => {
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("SAVE & EXIT");
   await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("RETURN");
   expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("Saved");
+});
+
+test("Save & Exit diff Cancel returns to Configure without writing", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-cancel-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
+  const app = await mount({ sandbox, initialRoute: "configure" });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ESCAPE");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("ESCAPE");
+
+  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).not.toContain("Review changes before writing.");
+  expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("edex");
+});
+
+test("Save & Exit without visible changes writes directly", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-clean-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({
+    version: 2,
+    tui: { theme: "edex" },
+    providerProfiles: DEFAULT_PROFILES,
+    gateway: { port: 3000 },
+  }));
+  const app = await mount({ sandbox, initialRoute: "configure" });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).not.toContain("Review changes before writing.");
   expect(app.frame()).toContain("Saved");
 });
 
@@ -680,6 +722,8 @@ test("switching workspace discards unsaved state and reloads the new sandbox", a
   expect(app.frame()).toContain("Theme (nord)");
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Review changes before writing.");
   await app.press("RETURN");
   expect(app.frame()).toContain("Saved");
   expect(JSON.parse(readFileSync(join(b, "config.json"), "utf8")).tui.theme).toBe("nord");

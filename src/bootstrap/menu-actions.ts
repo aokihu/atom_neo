@@ -1,7 +1,7 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { MenuActions, SessionSummary } from "@atom-neo/config-tui";
-import { writeFileAtomic } from "@atom-neo/shared";
+import { parseEnvKeys, writeFileAtomic } from "@atom-neo/shared";
 import { applyImport, exportBackup as runExport, inspectBackupArchive, planImport, validateBackupPassword } from "./backup";
 import { createGatewayActions } from "./gateway-actions";
 import { readRuntimeFile } from "./runtime-file";
@@ -125,6 +125,23 @@ export function createMenuActions(sandbox: string, corePort = 3100): MenuActions
         force: input.force,
       });
       return `Exported ${result.files.length} file(s) to ${result.path}`;
+    },
+    previewImport: async (input) => {
+      const plan = planImport({
+        archive: input.archive,
+        sandbox: workspace,
+        password: input.password,
+        envMode: input.envMode,
+      });
+      const parsed = JSON.parse(plan.configContent) as unknown;
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Invalid config.json in archive");
+      }
+      return {
+        config: parsed as Record<string, unknown>,
+        envKeys: plan.envContent === undefined ? [] : parseEnvKeys(plan.envContent),
+        envAction: plan.envAction,
+      };
     },
     importBackup: async (input) => {
       const plan = planImport({

@@ -1,4 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "@opentui/react";
@@ -7,7 +10,11 @@ import { BackupExportView, BackupImportView, BackupView } from "./backup-view";
 import type { MenuActions } from "./menu-types";
 
 const cleanup: Array<() => Promise<void>> = [];
-afterEach(async () => { while (cleanup.length > 0) await cleanup.pop()!(); });
+const tempDirs: string[] = [];
+afterEach(async () => {
+  while (cleanup.length > 0) await cleanup.pop()!();
+  while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true });
+});
 
 function actions(overrides: Partial<MenuActions> = {}): MenuActions {
   return {
@@ -27,6 +34,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     deleteSession: async () => {},
     stopCore: async () => {},
     exportBackup: async () => "exported",
+    previewImport: async () => ({ config: {}, envKeys: [], envAction: "unchanged" }),
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
@@ -159,7 +167,47 @@ test("import asks for a password only for encrypted archives and confirms replac
   expect(view.frame()).not.toContain("secret123");
   await view.press("RETURN");
   await view.press("ARROW_DOWN", "RETURN");
-  expect(view.frame()).toContain("Overwrite config.json/.env");
+  expect(view.frame()).toContain("Apply replace import to config.json/.env");
   await view.press("RETURN");
   expect(calls).toEqual([{ archive: "backup.atombak", envMode: "replace", password: "secret123" }]);
+});
+
+test("import previews config and env-key changes without exposing secrets", async () => {
+  const workspace = mkdtempSync(join(tmpdir(), "atom-backup-preview-"));
+  tempDirs.push(workspace);
+  writeFileSync(join(workspace, "config.json"), JSON.stringify({ tui: { theme: "edex" } }));
+  writeFileSync(join(workspace, ".env"), "OLD_KEY=old-secret\n");
+
+  const imports: unknown[] = [];
+  const view = await mount(
+    <BackupImportView
+      actions={actions({
+        previewImport: async () => ({
+          config: { tui: { theme: "nord" } },
+          envKeys: ["OLD_KEY", "NEW_KEY"],
+          envAction: "merged",
+        }),
+        importBackup: async (input) => { imports.push(input); return "imported"; },
+      })}
+      workspace={workspace}
+      gateway="offline"
+      core="offline"
+      title="Backup / Import"
+      onDone={() => {}}
+      onBack={() => {}}
+    />,
+  );
+
+  await view.type("backup.atombak");
+  await view.press("RETURN");
+  await view.press("RETURN");
+  expect(view.frame()).toContain('tui.theme: "nord"');
+  expect(view.frame()).toContain('tui.theme: "edex"');
+  expect(view.frame()).toContain("env.NEW_KEY");
+  expect(view.frame()).not.toContain("old-secret");
+  expect(view.frame()).not.toContain("new-secret");
+
+  await view.press("ESCAPE");
+  expect(imports).toEqual([]);
+  expect(view.frame()).toContain("Merge .env");
 });

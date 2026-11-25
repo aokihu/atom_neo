@@ -55,14 +55,15 @@ ATOM_BACKUP_PASSWORD='...' atom export --password --output backup.atombak
 
 ```text
 backup / export: output → password (masked) → confirm password → [plaintext warning] → archive
-backup / import: archive → inspect → password (encrypted only) → env merge/replace → overwrite confirm → write
+backup / import: archive → inspect → password (encrypted only) → env merge/replace → config/env preview diff → write
 ```
 
 - 导出：`output` 留空使用默认文件名；密码输入使用 secret 遮罩。非空密码至少 8 位并需二次确认；留空视为明文导出，必须再确认一次“归档包含明文 API Key”。
 - 导入：读取归档信封后才决定是否询问密码；未加密归档不出现密码步骤，加密归档必须输入密码。
-- 菜单提供 `.env merge` / `.env replace`；不提供 `--dry-run` / `--force`。覆盖 `config.json` / `.env` 前必须确认。
+- 菜单提供 `.env merge` / `.env replace`；不提供 `--dry-run` / `--force`。选择模式后先显示 `config.json` 白名单字段与 `.env` key 的 unified diff，确认后才写盘。
+- Diff 只显示 `tui.theme`、providerProfiles、providers 的 models/thinking/baseUrl/contextLimit、gateway.port、transport.maxOutputTokens；`.env` 只显示 key 名，不显示值。Secret 不进入 diff。
 - 密码不进入菜单历史、日志或可渲染文本（`frame` 只能看到遮罩）。
-- 取消密码、确认或返回均不写归档、`config.json`、`.env`。
+- 取消密码、预览 diff、确认或返回均不写归档、`config.json`、`.env`。
 
 ---
 
