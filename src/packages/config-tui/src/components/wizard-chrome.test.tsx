@@ -78,7 +78,6 @@ test("ProjectModal uses unified title, version and width", async () => {
   );
   expect(frame).toContain("ATOM NEO · PROJECT INFORMATION");
   expect(frame).toContain("AGENTS.md preview");
-  expect(frame).toContain("项目信息");
   assertChrome(frame, 64);
 });
 

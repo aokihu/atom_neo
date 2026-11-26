@@ -13,6 +13,8 @@ import { breadcrumbFor, pageTitleFor, routeFor } from "./menu-routes";
 import type { MenuRoute } from "./menu-routes";
 import type { MenuActions, MenuInitialRoute, MenuLaunch } from "./menu-types";
 
+type WorkspacePromptFrom = "home" | "configure" | "gateway";
+
 export function MenuApp({ sandbox, initialRoute = "home", initialError, version, actions, onExit }: {
   sandbox: string;
   initialRoute?: MenuInitialRoute;
@@ -31,6 +33,8 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const [notice, setNotice] = useState("");
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [workspaceEditing, setWorkspaceEditing] = useState(false);
+  const [workspacePrompt, setWorkspacePrompt] = useState<WorkspacePromptFrom>();
+  const [workspaceError, setWorkspaceError] = useState("");
   const [pendingWorkspace, setPendingWorkspace] = useState<string>();
   const terminal = useTerminalIntegration();
 
@@ -45,9 +49,9 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
 
   useEffect(() => {
     if (quitConfirm) terminal.blocked("Quit confirmation");
-    else if (workspaceEditing || pendingWorkspace) terminal.blocked("Workspace confirmation");
+    else if (workspacePrompt || workspaceEditing || pendingWorkspace) terminal.blocked("Workspace confirmation");
     else terminal.idle("Ready");
-  }, [terminal, quitConfirm, workspaceEditing, pendingWorkspace]);
+  }, [terminal, quitConfirm, workspacePrompt, workspaceEditing, pendingWorkspace]);
 
   const refreshStatuses = async () => {
     const [gatewayState, coreState] = await Promise.all([
@@ -62,10 +66,31 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     void refreshStatuses();
   }, [workspace, route.name]);
 
+  const requestWorkspace = (from: WorkspacePromptFrom) => {
+    setWorkspaceError("");
+    setWorkspacePrompt(from);
+  };
+
+  const applyWorkspace = (path: string) => {
+    const normalized = actions.setWorkspace(path);
+    const settings = actions.refreshSettings();
+    setWorkspace(normalized);
+    setTheme(settings.theme);
+    setGatewayPort(settings.gatewayPort);
+    setWorkspacePrompt(undefined);
+    setWorkspaceError("");
+    setPendingWorkspace(undefined);
+    setError("");
+    setNotice("Workspace changed");
+    void refreshStatuses();
+  };
+
   const go = (next: MenuRoute) => {
     setError("");
     setNotice("");
     setWorkspaceEditing(false);
+    setWorkspacePrompt(undefined);
+    setWorkspaceError("");
     setPendingWorkspace(undefined);
     setRoute(next);
   };
@@ -110,6 +135,9 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
       ) : route.name === "home" ? (
         <MenuHome
           {...statusProps}
+          suspended={Boolean(workspacePrompt)}
+          notice={notice}
+          onWorkspace={() => requestWorkspace("home")}
           onSelect={(key) => {
             if (key === "session") go({ name: "session" });
             else if (key === "gateway") go({ name: "gateway-shortcut" });
@@ -313,6 +341,40 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
             setNotice(message);
           }}
           onBack={back}
+        />
+      ) : null}
+      {workspacePrompt ? (
+        <MenuPrompt
+          title="Workspace"
+          label="Workspace path"
+          value={workspace}
+          placeholder={workspace}
+          error={workspaceError}
+          onSubmit={(value) => {
+            const problem = actions.validateWorkspace(value);
+            if (problem) {
+              setWorkspaceError(problem);
+              return;
+            }
+            const target = actions.normalizeWorkspace(value);
+            if (target === workspace) {
+              setWorkspacePrompt(undefined);
+              setWorkspaceError("");
+              return;
+            }
+            if (workspacePrompt === "configure") {
+              setWorkspacePrompt(undefined);
+              setWorkspaceError("");
+              setPendingWorkspace(target);
+              return;
+            }
+            applyWorkspace(target);
+          }}
+          onCancel={() => {
+            setWorkspacePrompt(undefined);
+            setWorkspaceError("");
+          }}
+          hint="Enter save · Esc cancel"
         />
       ) : null}
       </MenuChromeProvider>

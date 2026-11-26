@@ -13,23 +13,31 @@ const ITEMS: MenuItem[] = [
   { key: "quit", label: "Quit", detail: "Close Atom Neo" },
 ];
 
-export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: {
+export function MenuHome({ workspace, gateway, core, suspended = false, onWorkspace, onSelect, onBack, error, notice: externalNotice }: {
   workspace: string;
   gateway: "online" | "offline" | "unknown";
   core: "online" | "offline" | "unknown";
+  suspended?: boolean;
+  onWorkspace: () => void;
   onSelect: (key: string) => void;
   onBack: () => void;
   error?: string;
+  notice?: string;
 }) {
-  const [notice, setNotice] = useState("");
+  const [copyNotice, setCopyNotice] = useState("");
   const { width, height } = useTerminalDimensions();
   const terminal = useTerminalIntegration();
   const cardsPrimary = width >= 80;
   const compactCards = height < 32;
 
   useKeyboard((event) => {
-    if (event.ctrl || event.meta || event.name !== "c") return;
-    setNotice(terminal.copy(workspace) ? "Copied workspace" : "Clipboard unavailable");
+    if (suspended || event.ctrl || event.meta || event.shift) return;
+    if (event.name === "w") {
+      onWorkspace();
+      return;
+    }
+    if (event.name !== "c") return;
+    setCopyNotice(terminal.copy(workspace) ? "Copied workspace" : "Clipboard unavailable");
   });
 
   return (
@@ -39,17 +47,18 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
       gateway={gateway}
       core={core}
       items={ITEMS}
+      suspended={suspended}
       renderList={!cardsPrimary}
       showPreview={!cardsPrimary}
       brandTitle={!cardsPrimary}
       panelHeight={cardsPrimary && !compactCards ? 27 : undefined}
       onSelect={onSelect}
       onBack={onBack}
-      hint="↑/↓ move · Enter open · C copy workspace · Esc quit"
+      hint="↑/↓ move · Enter open · W workspace · C copy · Esc quit"
       error={error}
-      notice={notice}
+      notice={copyNotice || externalNotice}
     >
-      {cardsPrimary ? <HomeDashboard items={ITEMS} width={width} height={height} /> : null}
+      {cardsPrimary ? <HomeDashboard items={ITEMS} width={width} height={height} suspended={suspended} /> : null}
     </MenuScreen>
   );
 }

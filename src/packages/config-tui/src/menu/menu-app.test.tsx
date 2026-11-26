@@ -158,6 +158,48 @@ test("home shows the integrated menu and workspace status without a breadcrumb",
   expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(0);
 });
 
+test("Home W applies a valid workspace and refreshes the shell", async () => {
+  const { a, b } = workspaceSandboxes("edex", "nord");
+  const app = await mount({ sandbox: a, actions: workspaceActions(a, b, "edex", "nord") });
+
+  await app.press("w");
+  expect(app.frame()).toContain("ATOM NEO · Workspace");
+  await app.press(...clearInputKeys(a));
+  await app.type(b);
+  await app.press("RETURN");
+
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(app.frame()).toContain("Workspace changed");
+  expect(app.frame()).toContain("workspace:");
+});
+
+test("Home W with the same workspace closes without reloading", async () => {
+  const { a, b } = workspaceSandboxes("edex", "nord");
+  const app = await mount({ sandbox: a, actions: workspaceActions(a, b, "edex", "nord") });
+
+  await app.press("w");
+  expect(app.frame()).toContain("ATOM NEO · Workspace");
+  await app.press("RETURN");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(app.frame()).not.toContain("Workspace changed");
+});
+
+test("Home W shows an invalid workspace inline", async () => {
+  const { a, b } = workspaceSandboxes("edex", "nord");
+  const app = await mount({
+    sandbox: a,
+    actions: workspaceActions(a, b, "edex", "nord", {
+      validateWorkspace: (path) => path === "/missing" ? "Workspace does not exist" : undefined,
+    }),
+  });
+
+  await app.press("w");
+  await app.press(...clearInputKeys(a));
+  await app.type("/missing");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Workspace does not exist");
+});
+
 test("breadcrumbFor only returns parent context not represented by the title", () => {
   for (const route of [
     { name: "home" }, { name: "session" }, { name: "history" }, { name: "core-server" },
@@ -523,7 +565,7 @@ test.each([100, 80])("Home brand has breathing room before the first card at %i 
     expect(cardRow(frame, label)).toBeGreaterThanOrEqual(0);
   }
   expect(blankRowsBeforeCard(frame, "Session")).toBeGreaterThanOrEqual(1);
-  expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
+  expect(frame).toContain("↑/↓ move · Enter open · W workspace · C copy · Esc quit");
 });
 
 test.each([24, 26])("Home compact cards fit %i rows with gaps and keep the hint", async (height) => {
@@ -543,7 +585,7 @@ test.each([24, 26])("Home compact cards fit %i rows with gaps and keep the hint"
   for (let index = 1; index < cards.length; index++) {
     expect(blankRowsBetweenCards(frame, cards[index - 1]![0]!, cards[index]![0]!)).toBeGreaterThanOrEqual(1);
   }
-  expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
+  expect(frame).toContain("↑/↓ move · Enter open · W workspace · C copy · Esc quit");
   expect(frame).toContain("└");
 });
 

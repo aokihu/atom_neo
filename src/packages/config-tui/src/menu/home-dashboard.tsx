@@ -11,11 +11,12 @@ const CARDS = [
   { key: "quit", label: "Quit", detail: "Close Atom Neo" },
 ] as const;
 
-function QuickCard({ index, label, detail, compact }: {
+function QuickCard({ index, label, detail, compact, suspended }: {
   index: number;
   label: string;
   detail: string;
   compact: boolean;
+  suspended: boolean;
 }) {
   const { colors } = useTheme();
   const selection = useMenuSelection();
@@ -28,9 +29,11 @@ function QuickCard({ index, label, detail, compact }: {
       backgroundColor={active ? colors.decoration.subtle : undefined}
       paddingX={1}
       onMouseOver={() => {
-        if (selection && selection.selected !== index) selection.select(index);
+        if (!suspended && selection && selection.selected !== index) selection.select(index);
       }}
-      onMouseDown={() => selection?.activate(index)}
+      onMouseDown={() => {
+        if (!suspended) selection?.activate(index);
+      }}
     >
       <text width={2} fg={active ? colors.accent.brand : colors.text.muted} wrapMode="none">
         {active ? "▸" : ""}
@@ -51,7 +54,12 @@ function QuickCard({ index, label, detail, compact }: {
 }
 
 /** Home-only command deck; at >=80 columns the cards are the sole navigation. */
-export function HomeDashboard({ items, width, height }: { items: MenuItem[]; width: number; height: number }) {
+export function HomeDashboard({ items, width, height, suspended = false }: {
+  items: MenuItem[];
+  width: number;
+  height: number;
+  suspended?: boolean;
+}) {
   const { colors } = useTheme();
   const selection = useMenuSelection();
   const cardsPrimary = width >= 80;
@@ -59,7 +67,7 @@ export function HomeDashboard({ items, width, height }: { items: MenuItem[]; wid
   const compact = height < 32;
 
   useKeyboard((event) => {
-    if (!cardsPrimary || !selection) return;
+    if (suspended || !cardsPrimary || !selection) return;
     if (event.ctrl || event.meta || event.shift) return;
     if (event.name === "up" || event.name === "down") {
       const delta = event.name === "up" ? -1 : 1;
@@ -91,6 +99,7 @@ export function HomeDashboard({ items, width, height }: { items: MenuItem[]; wid
               label={card.label}
               detail={card.detail}
               compact={compact}
+              suspended={suspended}
             />
           );
         })}
