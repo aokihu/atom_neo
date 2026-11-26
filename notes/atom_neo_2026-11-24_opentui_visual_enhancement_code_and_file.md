@@ -207,7 +207,7 @@ export function HomeDashboard({ items, width }: {
 }
 ```
 
-`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。卡片纵向排列、占满宽度，label 与 detail 各占一行；顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
+`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。卡片纵向排列、占满宽度，label 与 detail 各占一行；品牌与第一张卡片之间保留 2 行留白。顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
 
 规则（最终实现）：
 

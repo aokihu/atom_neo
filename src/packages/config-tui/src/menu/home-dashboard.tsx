@@ -65,11 +65,11 @@ export function HomeDashboard({ items, width }: { items: MenuItem[]; width: numb
   return (
     <box flexDirection="column" flexShrink={0}>
       {wide ? (
-        <box height={2} flexShrink={0}>
+        <box height={2} flexShrink={0} marginBottom={1}>
           <ascii-font text="ATOM NEO" font="tiny" color={colors.accent.brand} />
         </box>
       ) : (
-        <text fg={colors.accent.brand} wrapMode="none" truncate flexShrink={0}>ATOM NEO</text>
+        <text fg={colors.accent.brand} wrapMode="none" truncate flexShrink={0} marginBottom={1}>ATOM NEO</text>
       )}
       <box flexDirection="column" marginTop={1} flexShrink={0}>
         {CARDS.map(card => {

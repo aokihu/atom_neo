@@ -425,7 +425,7 @@ integration("MenuApp Home, Gateway shortcut, workspace gate, and quit confirmati
     { wait: "Continue to Gateway", send: "\x1b[B\r", keyDelay: 0.08 },
     { wait: "Workspace path", send: "\x1b" },
     { wait: "Continue to Gateway", send: "\x1b" },
-    { wait: "Session", send: "\x1b" },
+    { wait: "copy workspace", send: "\x1b" },
     { wait: "Cancel", send: "\r" },
   ], [binary, "menu", "--sandbox", path], home);
   expect(result.commands).toEqual([]);

@@ -408,6 +408,17 @@ function cardRow(frame: string, label: string): number {
   });
 }
 
+function blankRowsBeforeCard(frame: string, label: string): number {
+  const lines = frame.split("\n");
+  let index = cardRow(frame, label) - 1;
+  let blanks = 0;
+  while (index >= 0 && lines[index]!.replace(/[│]/g, "").trim() === "") {
+    blanks++;
+    index--;
+  }
+  return blanks;
+}
+
 function assertFullHeightDivider(frame: string, leftText: string) {
   const lines = frame.split("\n");
   const anchor = lines.find(line => line.includes(leftText));
@@ -478,6 +489,16 @@ test.each([100, 80])("Home cards stack vertically at %i columns with full detail
   for (let index = 0; index < details.length; index++) {
     expect(lines[rows[index]! + 1]).toContain(details[index]!);
   }
+});
+
+test.each([100, 80])("Home brand has breathing room before the first card at %i columns", async (width) => {
+  const app = await mount({ width });
+  const frame = app.frame();
+  for (const label of ["Session", "Gateway", "Configure", "Backup", "Quit"]) {
+    expect(cardRow(frame, label)).toBeGreaterThanOrEqual(0);
+  }
+  expect(blankRowsBeforeCard(frame, "Session")).toBeGreaterThanOrEqual(1);
+  expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
 });
 
 test.each([24, 26])("Home vertical cards fit %i rows and keep the hint", async (height) => {
