@@ -208,7 +208,8 @@ WorkspacePicker
 - W 打开 WorkspacePicker，输入框预填当前 workspace
 - 输入时过滤当前目录的直接子目录；相对路径相对当前 workspace 解析，`~` 展开为 home
 - ↑/↓ 选择建议；Tab 补全；Enter 使用；Esc 取消；空输入显示 `Workspace path is required`
-- 建议窗口按终端高度最多 6 行，选中项（含末尾 fzf 行）自动保持在可见窗口内
+- 建议窗口按终端高度最多 6 行，选中项（含末尾 fzf 行）自动保持在可见窗口内；空间不足时隐藏建议列表，优先保证 error/footer/hint/border
+- 窄屏（contentWidth < 64）使用短标签：current / ../name / ~ / d00/；宽屏保留完整路径
 - fzf 可用：Ctrl+F 或选择 “Browse with fzf…” 启动
 - fzf 不可用：隐藏/禁用该行，保留输入 + 本地目录建议作为 fallback
 - fzf 取消/失败：exit 1/130 为取消/无匹配，回 Picker 不修改；其他非零显示 stderr 摘要并停留 Picker

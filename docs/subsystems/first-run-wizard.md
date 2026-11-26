@@ -139,7 +139,7 @@ Esc 逐层回退；根层 Esc 弹退出确认。
 
 ```text
 ConfigureView
-  ├─ W                 → Workspace Prompt；路径变化先确认，Confirm 丢弃未保存状态并重挂载 WizardApp，Cancel 保留
+  ├─ W                 → WorkspacePicker；路径变化先确认，Confirm 丢弃未保存状态并重挂载 WizardApp，Cancel 保留
   ├─ Providers (N)     → ProvidersView（左列表 + 右详情）→ ApiKeyModal → ModelsModal → 返回
   ├─ Model Profiles    → ProfilesModal（只列出 LLM；预填）
   ├─ Decisions         → DecisionsModal（fast、Prediction、Post-Conversation、Continuation）

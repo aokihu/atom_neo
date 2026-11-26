@@ -93,6 +93,20 @@ export function fzfRoot(input: string, current: string): string {
   return isDirectory(parent) ? parent : base;
 }
 
+/** Narrow terminals show short, distinguishable labels; wide terminals keep full paths. */
+export function shortSuggestionLabel(suggestion: WorkspaceSuggestion): string {
+  switch (suggestion.kind) {
+    case "current": return "current";
+    case "parent": {
+      const name = basename(suggestion.path);
+      return name ? `../${name}` : "..";
+    }
+    case "home": return "~";
+    case "child": return `${basename(suggestion.path)}/`;
+    case "fzf": return suggestion.label;
+  }
+}
+
 type BunRuntime = {
   which(name: string): string | null;
   spawn(command: string[], options: {
@@ -161,6 +175,10 @@ async function browseWithFzf(renderer: ReturnType<typeof useRenderer>, fzfPath: 
   }
 }
 
+/**
+ * Input-driven workspace autocomplete. Version/breadcrumb come from the
+ * surrounding MenuChromeProvider; narrow terminals use short basename labels.
+ */
 export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel, fzfPath, browse }: {
   current: string;
   validateWorkspace: (path: string) => string | undefined;
@@ -187,14 +205,20 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
     [value, current, fzfAvailable],
   );
   const contentWidth = Math.min(88, Math.max(20, width - 4)) - 4;
+  const compactLabels = contentWidth < 64;
+  const displaySuggestions = compactLabels
+    ? suggestions.map(suggestion => ({ ...suggestion, label: shortSuggestionLabel(suggestion) }))
+    : suggestions;
   const centeredTop = Math.floor(terminalHeight / 4);
   const modalHeight = Math.min(20, Math.max(6, terminalHeight - centeredTop - 2));
   const usableRows = modalHeight - 2 - 1 - 2 - (breadcrumb ? 1 : 0);
-  const maxVisible = Math.max(1, Math.min(6, usableRows - 6 - (error ? 1 : 0)));
-  const windowStart = selected < 0
+  const baseRows = 1 + 3 + (error ? 1 : 0) + 1;
+  const suggestionSpace = usableRows - baseRows - 1;
+  const maxVisible = suggestionSpace >= 1 ? Math.min(6, suggestionSpace) : 0;
+  const windowStart = selected < 0 || maxVisible === 0
     ? 0
-    : Math.max(0, Math.min(selected - Math.floor(maxVisible / 2), suggestions.length - maxVisible));
-  const visibleSuggestions = suggestions.slice(windowStart, windowStart + maxVisible);
+    : Math.max(0, Math.min(selected - Math.floor(maxVisible / 2), displaySuggestions.length - maxVisible));
+  const visibleSuggestions = displaySuggestions.slice(windowStart, windowStart + maxVisible);
 
   useEffect(() => {
     if (selected >= suggestions.length) setSelected(-1);
@@ -326,22 +350,24 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
         {error ? (
           <text fg={colors.status.error} flexShrink={0} wrapMode="none" truncate>{error}</text>
         ) : null}
-        <box flexGrow={1} minHeight={0} marginTop={1}>
-          <MenuScroll height={maxVisible} width="100%" focusable={false}>
-            {visibleSuggestions.map((suggestion, index) => {
-              const itemIndex = windowStart + index;
-              return (
-                <SelectableRow
-                  key={`${suggestion.kind}:${suggestion.path}`}
-                  selected={itemIndex === selected}
-                  label={suggestion.label}
-                  labelWidth={Math.max(10, contentWidth - 2)}
-                  truncate
-                />
-              );
-            })}
-          </MenuScroll>
-        </box>
+        {maxVisible > 0 ? (
+          <box flexGrow={1} minHeight={0} marginTop={1}>
+            <MenuScroll height={maxVisible} width="100%" focusable={false}>
+              {visibleSuggestions.map((suggestion, index) => {
+                const itemIndex = windowStart + index;
+                return (
+                  <SelectableRow
+                    key={`${suggestion.kind}:${suggestion.path}`}
+                    selected={itemIndex === selected}
+                    label={suggestion.label}
+                    labelWidth={Math.max(10, contentWidth - 2)}
+                    truncate
+                  />
+                );
+              })}
+            </MenuScroll>
+          </box>
+        ) : null}
         <text fg={colors.text.muted} flexShrink={0} wrapMode="none" truncate>
           {fzfAvailable
             ? (busy ? "Opening fzf…" : "Ctrl+F browse with fzf")

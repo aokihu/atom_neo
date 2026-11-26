@@ -384,7 +384,13 @@ async function browseWithFzf(renderer, root) {
       proc.exited,
     ]);
     if (code === 1 || code === 130) return { status: "cancelled" };
-    if (code !== 0) return { status: "error", message: `fzf exited with code ${code}: ${err}` };
+    if (code !== 0) {
+      const summary = stderrSummary(err); // 首行、最多 160 字符
+      return {
+        status: "error",
+        message: `fzf exited with code ${code}${summary ? `: ${summary}` : ""}`,
+      };
+    }
     return out.trim()
       ? { status: "selected", path: out.trim() }
       : { status: "cancelled" };

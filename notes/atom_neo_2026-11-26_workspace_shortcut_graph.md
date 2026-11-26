@@ -254,7 +254,8 @@ WorkspacePicker
   ├─ Input value（相对路径基于当前 workspace）
   ├─ readdir(current/typed dir)
   ├─ suggestions: current/parent/home/children/fzf
-  ├─ windowStart + maxVisible（最多 6 行）
+  ├─ windowStart + maxVisible（最多 6 行；空间不足隐藏列表）
+  ├─ 窄屏短标签 / 宽屏完整路径
   └─ keyboard ↑/↓/Tab/Enter/Esc
         │
         ├─ Enter valid path

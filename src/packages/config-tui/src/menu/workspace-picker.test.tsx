@@ -112,6 +112,18 @@ async function mountPicker(options: {
   };
 }
 
+function selectedLine(frame: string): string {
+  return frame.split("\n").find(line => line.includes("▸")) ?? "";
+}
+
+function footerLine(frame: string): string {
+  return frame.split("\n").find(line => line.includes("fzf not insta") || line.includes("Ctrl+F browse")) ?? "";
+}
+
+function bottomBorderLine(frame: string): string {
+  return [...frame.split("\n")].reverse().find(line => line.includes("└")) ?? "";
+}
+
 describe("WorkspacePicker", () => {
   test("lists current, parent, home and direct child directories", () => {
     const root = sandbox();
@@ -237,7 +249,29 @@ describe("WorkspacePicker", () => {
     for (let index = 0; index < 12; index++) mkdirSync(join(root, `d${String(index).padStart(2, "0")}`));
     const picker = await mountPicker({ current: root, fzfPath: null, width: 100, height: 40 });
     for (let index = 0; index < 14; index++) await picker.press("ARROW_DOWN");
-    expect(picker.frame()).toContain(join(root, "d11"));
+    const line = selectedLine(picker.frame());
+    expect(line).toContain("▸");
+    expect(line).toContain("d11");
+    await picker.press("RETURN");
+    expect(picker.submitted).toEqual([join(root, "d11")]);
+  });
+
+  test("40×26 keeps d10/d11 distinguishable in the scrolled window", async () => {
+    const root = mkdtempSync(join("/tmp", "atom-picker-narrow-"));
+    tempDirs.push(root);
+    for (let index = 0; index < 12; index++) mkdirSync(join(root, `d${String(index).padStart(2, "0")}`));
+    const picker = await mountPicker({ current: root, fzfPath: null, width: 40, height: 26 });
+    const initial = picker.frame();
+    expect(initial).toContain("current");
+    expect(initial).toContain("../tmp");
+    expect(initial).toContain("~");
+    for (let index = 0; index < 14; index++) await picker.press("ARROW_DOWN");
+    const frame = picker.frame();
+    const selected = selectedLine(frame);
+    expect(selected).toContain("▸");
+    expect(selected).toContain("d11");
+    expect(frame.split("\n").some(line => line.includes("d10/"))).toBe(true);
+    expect(frame.split("\n").some(line => line.includes("d11/"))).toBe(true);
     await picker.press("RETURN");
     expect(picker.submitted).toEqual([join(root, "d11")]);
   });
@@ -280,18 +314,74 @@ describe("WorkspacePicker", () => {
       const frame = picker.frame();
       expect(frame).toContain("v9.9.9");
       expect(frame).toContain("Home / Configure / Gateway");
-      expect(frame).toContain("fzf not insta");
+      const footer = footerLine(frame);
+      expect(footer).toContain("fzf not insta");
+      expect(footer).not.toContain(root);
+      expect(footer).not.toContain("dir-0");
       expect(frame).toContain("↑/↓ select");
-      expect(frame).toContain("└");
+      const bottom = bottomBorderLine(frame);
+      expect(bottom).toContain("└");
+      expect(bottom).toContain("┘");
     },
   );
 
-  test("maps fzf exit codes to selected, cancelled and error results", () => {
-    expect(fzfExitResult(0, "/tmp/alpha\n", "")).toEqual({ status: "selected", path: "/tmp/alpha" });
+  test("maps fzf exit codes, whitespace paths and stderr summaries", () => {
+    expect(fzfExitResult(0, "/tmp/my workspace\n", "")).toEqual({ status: "selected", path: "/tmp/my workspace" });
+    expect(fzfExitResult(0, "/first\n/second\n", "")).toEqual({ status: "selected", path: "/first" });
     expect(fzfExitResult(0, "", "")).toEqual({ status: "cancelled" });
     expect(fzfExitResult(1, "", "")).toEqual({ status: "cancelled" });
     expect(fzfExitResult(130, "", "")).toEqual({ status: "cancelled" });
-    expect(fzfExitResult(2, "", "boom\nmore")).toEqual({ status: "error", message: "fzf exited with code 2: boom" });
+    expect(fzfExitResult(2, "", "")).toEqual({ status: "error", message: "fzf exited with code 2" });
+    const long = "x".repeat(300);
+    const result = fzfExitResult(2, "", `${long}\nmore`);
+    expect(result.status).toBe("error");
+    if (result.status === "error") {
+      expect(result.message.startsWith("fzf exited with code 2: ")).toBe(true);
+      expect(result.message.endsWith("…")).toBe(true);
+      expect(result.message).not.toContain(long);
+    }
+  });
+
+  test("40×20 with breadcrumb and error hides suggestions instead of overlapping footer", async () => {
+    const root = mkdtempSync(join("/tmp", "atom-picker-tiny-"));
+    tempDirs.push(root);
+    mkdirSync(join(root, "d0"));
+    const picker = await mountPicker({
+      current: root,
+      fzfPath: null,
+      width: 40,
+      height: 20,
+      chrome: { breadcrumb: "Home / Configure / Gateway" },
+    });
+    await picker.clear(root);
+    await picker.type("/missing");
+    await picker.press("RETURN");
+
+    const frame = picker.frame();
+    expect(frame).toContain("Workspace does not exist");
+    const footer = footerLine(frame);
+    expect(footer).toContain("fzf not insta");
+    expect(footer).not.toContain("/missing");
+    expect(footer).not.toContain("d0/");
+    const bottom = bottomBorderLine(frame);
+    expect(bottom).toContain("└");
+    expect(bottom).toContain("┘");
+
+    const lines = frame.split("\n");
+    const footerIndex = lines.findIndex(line => line.includes("fzf not insta"));
+    const bottomIndex = lines.reduce(
+      (found, line, index) => line.includes("└") && line.includes("┘") ? index : found,
+      -1,
+    );
+    expect(footerIndex).toBeGreaterThanOrEqual(0);
+    expect(bottomIndex).toBeGreaterThan(footerIndex);
+    for (let index = footerIndex; index < bottomIndex; index++) {
+      expect(lines[index]).not.toContain("▸");
+      expect(lines[index]).not.toContain(root);
+    }
+
+    await picker.press("ESCAPE");
+    expect(picker.cancelled()).toBe(1);
   });
 
   test("invalid paths show inline errors without leaving the picker", async () => {
