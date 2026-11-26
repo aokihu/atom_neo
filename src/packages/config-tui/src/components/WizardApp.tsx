@@ -17,7 +17,7 @@ export type WizardChrome = {
   gateway: "online" | "offline" | "unknown";
   core: "online" | "offline" | "unknown";
   suspended?: boolean;
-  onWorkspace: () => void;
+  onWorkspaceRequested: () => void;
   onThemeChange?: (theme: string) => void;
   notice?: string;
   error?: string;
@@ -87,7 +87,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
           gateway={chrome.gateway}
           core={chrome.core}
           suspended={chrome.suspended || view?.kind !== "menu" || Boolean(pendingSave)}
-          onWorkspace={chrome.onWorkspace}
+          onWorkspaceRequested={chrome.onWorkspaceRequested}
           notice={chrome.notice}
           error={chrome.error}
         />

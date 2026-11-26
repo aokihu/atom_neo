@@ -25,7 +25,7 @@ test("adds OpenRouter Jev during setup and shows Fast in the config Configure pr
     try {
       await act(async () => root.render(<WizardApp sandboxPath={sandbox} mode={mode}
         chrome={mode === "config"
-          ? { workspace: sandbox, gateway: "offline", core: "offline", onWorkspace: () => {} }
+          ? { workspace: sandbox, gateway: "offline", core: "offline", onWorkspaceRequested: () => {} }
           : undefined}
         onComplete={() => {}} onAbort={() => { throw new Error("Unexpected abort"); }} />));
       await setup.renderOnce();
@@ -93,7 +93,7 @@ test("adds OpenRouter Jev during setup and shows Fast in the config Configure pr
     expect(readJsonFile(join(sandbox, "config.json"))?.providers["openrouter-jev"].apiKey).toBeUndefined();
 
     await openWizard("config", async ({ press, frame }) => {
-      await press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN");
+      await press("ARROW_DOWN", "ARROW_DOWN");
       expect(frame()).toContain("openrouter-jev/typesafe/jev-1.13");
       await press("ESCAPE");
       expect(frame()).toContain("ATOM NEO · Configure");

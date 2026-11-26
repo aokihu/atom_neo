@@ -1,3 +1,4 @@
+import { useKeyboard } from "@opentui/react";
 import { describeDecisions } from "../components/DecisionsModal";
 import type { WizardAction, WizardMenuKey, WizardUiState } from "../wizard/wizard-reducer";
 import type { WizardState } from "../wizard-logic";
@@ -81,27 +82,28 @@ export function describeSelection(key: MenuKey, state: WizardState): string[] {
   }
 }
 
-export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, onWorkspace, notice, error }: {
+export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, onWorkspaceRequested, notice, error }: {
   ui: WizardUiState;
   dispatch: (action: WizardAction) => void;
   workspace: string;
   gateway: "online" | "offline" | "unknown";
   core: "online" | "offline" | "unknown";
   suspended?: boolean;
-  onWorkspace: () => void;
+  onWorkspaceRequested: () => void;
   notice?: string;
   error?: string;
 }) {
+  useKeyboard((event) => {
+    if (suspended || event.ctrl || event.meta || event.shift) return;
+    if (event.name === "w") onWorkspaceRequested();
+  });
+
   const items: MenuItem[] = [
-    { key: "workspace", label: "Workspace path", detail: workspace },
     ...buildMenuItems(ui.wizard).map(item => ({ key: item.value, label: item.label })),
     { key: "back", label: "‹ Back" },
   ];
 
   const preview = (item: MenuItem): MenuPreview => {
-    if (item.key === "workspace") {
-      return { title: "WORKSPACE PATH", lines: [workspace, "", "config.json · .env · .atom"] };
-    }
     if (item.key === "back") {
       return { title: "BACK", lines: ["Return to Home.", "", "Unsaved changes ask for confirmation."] };
     }
@@ -121,12 +123,11 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
       preview={preview}
       suspended={suspended}
       onSelect={(key) => {
-        if (key === "workspace") onWorkspace();
-        else if (key === "back") dispatch({ type: "quit-request" });
+        if (key === "back") dispatch({ type: "quit-request" });
         else dispatch({ type: "menu-select", key: key as WizardMenuKey });
       }}
       onBack={() => dispatch({ type: "quit-request" })}
-      hint="↑/↓ move · Enter open · Esc back"
+      hint="↑/↓ move · Enter open · W workspace · Esc back"
       notice={notice}
       error={error}
     />

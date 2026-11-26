@@ -315,7 +315,8 @@ test("empty breadcrumb renders workspace directly below the title", async () => 
 test("atom config opens Configure and atom config gateway requests workspace when unconfigured", async () => {
   const configured = await mount({ initialRoute: "configure" });
   expect(configured.frame()).toContain("ATOM NEO · Configure");
-  expect(configured.frame()).toContain("Workspace path");
+  expect(configured.frame()).not.toContain("Workspace path");
+  expect(configured.frame()).toContain("Providers (0)");
 
   const unconfigured = await mount({
     initialRoute: "gateway",
@@ -338,7 +339,7 @@ test("atom config opens the flat Configure menu without Advanced", async () => {
   const app = await mount({ initialRoute: "configure" });
   const frame = app.frame();
   expect(frame).toContain("ATOM NEO · Configure");
-  expect(frame).toContain("Workspace path");
+  expect(frame).not.toContain("Workspace path");
   expect(frame).toContain("Providers (0)");
   expect(frame).toContain("Model Profiles");
   expect(frame).toContain("Decisions");
@@ -346,14 +347,13 @@ test("atom config opens the flat Configure menu without Advanced", async () => {
   expect(frame).toContain("Gateway (clients · port 3000)");
   expect(frame).toContain("Save & Exit");
   expect(frame).not.toContain("Advanced configuration");
-  await app.press("ARROW_DOWN");
   expect(app.frame()).toContain("PROVIDERS");
   expect(app.frame()).toContain("No providers configured yet.");
 });
 
 test("Configure Providers uses the split list and live provider preview", async () => {
   const app = await mount({ initialRoute: "configure", version: "9.9.9" });
-  await app.press("ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
   expect(app.frame()).toContain("ATOM NEO · Providers & Models");
   expect(app.frame()).toContain("v9.9.9");
   expect(app.frame()).toContain("Home / Configure / Providers & Models");
@@ -369,7 +369,7 @@ test("Configure Theme stays open while selecting themes and saves on Save & Exit
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("ATOM NEO · Theme");
   expect(app.frame()).toContain("Current: edex");
 
@@ -387,7 +387,7 @@ test("Configure Theme stays open while selecting themes and saves on Save & Exit
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Theme (nord)");
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
   expect(app.frame()).toContain('tui.theme: "nord"');
@@ -397,7 +397,7 @@ test("Configure Theme stays open while selecting themes and saves on Save & Exit
 
 test("Configure Add Provider opens an overlay without losing the shell", async () => {
   const app = await mount({ initialRoute: "configure" });
-  await app.press("ARROW_DOWN", "RETURN");
+  await app.press("RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("ADD PROVIDER");
   await app.press("ESCAPE");
@@ -407,7 +407,7 @@ test("Configure Add Provider opens an overlay without losing the shell", async (
 
 test("Configure Theme previews on move and applies only on Enter", async () => {
   const app = await mount({ initialRoute: "configure" });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("THEME PREVIEW");
   expect(app.frame()).toContain("Home / Configure / Theme");
   expect(app.frame()).toContain("Preview: edex");
@@ -423,16 +423,33 @@ test("Configure Theme previews on move and applies only on Enter", async () => {
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (edex)");
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("ATOM NEO · Theme");
   expect(app.frame()).toContain("Preview: github-dark");
   expect(app.frame()).toContain("Current: github-dark");
 });
 
+test("Configure W is ignored inside wizard forms and text inputs", async () => {
+  const app = await mount({ initialRoute: "configure" });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("ATOM NEO · Theme");
+  await app.press("w");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  await app.press("ESCAPE");
+
+  await app.press("RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("ADD PROVIDER");
+  await app.type("w");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(app.frame()).toContain("w");
+});
+
 test("configure Gateway opens the shared GatewayModal", async () => {
   const app = await mount({ initialRoute: "configure" });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("GATEWAY CLIENTS");
   expect(app.frame()).toContain("Home / Configure / Gateway");
 });
@@ -508,7 +525,7 @@ test.each([26, 40])("100-column Home cards replace the split list at %i rows", a
 
 test.each([26, 40])("100-column Configure divider spans the full body at %i rows", async (height) => {
   const app = await mount({ initialRoute: "configure", height });
-  assertFullHeightDivider(app.frame(), "Workspace path");
+  assertFullHeightDivider(app.frame(), "Providers (0)");
   expect(app.frame()).toContain("Save & Exit");
   expect(app.frame()).toContain("‹ Back");
 });
@@ -819,7 +836,7 @@ test("Save & Exit stays on Configure and shows Saved", async () => {
     initialRoute: "configure",
     actions: actions({ refreshSettings: () => ({ theme: "nord", gatewayPort: 3000 }) }),
   });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("THEME");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("ATOM NEO · Theme");
@@ -827,7 +844,7 @@ test("Save & Exit stays on Configure and shows Saved", async () => {
   await app.press("ESCAPE");
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Theme (nord)");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("SAVE & EXIT");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
@@ -842,10 +859,10 @@ test("Save & Exit diff Cancel returns to Configure without writing", async () =>
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("ESCAPE");
@@ -861,11 +878,11 @@ test("Save & Exit writes the preview snapshot instead of re-reading external cha
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
 
@@ -888,11 +905,11 @@ test("Save & Exit diff suspends the underlying Configure selection", async () =>
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
 
@@ -919,23 +936,23 @@ test("Save & Exit without visible changes writes directly", async () => {
   }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).not.toContain("Review changes before writing.");
   expect(app.frame()).toContain("Saved");
 });
 
-test("Configure workspace editing preserves unsaved wizard state", async () => {
+test("Configure W prompt preserves unsaved wizard state", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-workspace-"));
   tempDirs.push(sandbox);
   const app = await mount({ sandbox, initialRoute: "configure" });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: nord");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (nord)");
-  await app.press("RETURN");
-  expect(app.frame()).toContain("Configure / Workspace");
+  await app.press("w");
+  expect(app.frame()).toContain("ATOM NEO · Workspace");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Theme (nord)");
@@ -970,12 +987,12 @@ test("switching workspace discards unsaved state and reloads the new sandbox", a
   const { a, b } = workspaceSandboxes("github-dark", "nord");
   const app = await mount({ sandbox: a, initialRoute: "configure", actions: workspaceActions(a, b, "github-dark", "nord") });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (dracula)");
-  await app.press("RETURN");
+  await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(b);
   await app.press("RETURN");
@@ -983,7 +1000,7 @@ test("switching workspace discards unsaved state and reloads the new sandbox", a
   await app.press("RETURN");
   expect(app.frame()).toContain("Theme (nord)");
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("RETURN");
@@ -995,12 +1012,12 @@ test("switching workspace discards unsaved state and reloads the new sandbox", a
 test("entering the same workspace closes the prompt without reloading state", async () => {
   const { a, b } = workspaceSandboxes("github-dark", "nord");
   const app = await mount({ sandbox: a, initialRoute: "configure", actions: workspaceActions(a, b, "github-dark", "nord") });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (dracula)");
-  await app.press("RETURN");
+  await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(a);
   await app.press("RETURN");
@@ -1013,12 +1030,12 @@ test("cancelling a workspace switch keeps the old workspace and unsaved state", 
   const { a, b } = workspaceSandboxes("github-dark", "nord");
   const app = await mount({ sandbox: a, initialRoute: "configure", actions: workspaceActions(a, b, "github-dark", "nord") });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (dracula)");
-  await app.press("RETURN");
+  await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(b);
   await app.press("RETURN");
@@ -1030,12 +1047,12 @@ test("cancelling a workspace switch keeps the old workspace and unsaved state", 
 
 test("100-column Configure renders left navigation and right preview across the divider", async () => {
   const app = await mount({ initialRoute: "configure" });
-  const line = app.frame().split("\n").find(value => value.includes("Workspace path") && value.includes("WORKSPACE PATH"));
+  const line = app.frame().split("\n").find(value => value.includes("Providers (0)") && value.includes("PROVIDERS"));
   expect(line).toBeDefined();
-  const label = line!.indexOf("Workspace path");
+  const label = line!.indexOf("Providers (0)");
   const divider = line!.indexOf("│", label);
   expect(label).toBeLessThan(divider);
-  expect(divider).toBeLessThan(line!.indexOf("WORKSPACE PATH"));
+  expect(divider).toBeLessThan(line!.indexOf("PROVIDERS"));
 });
 
 test.each([64, 40])("Configure long labels and details never wrap at %i columns", async (width) => {
@@ -1045,10 +1062,7 @@ test.each([64, 40])("Configure long labels and details never wrap at %i columns"
   expect(lines.filter(line => line.includes("Gateway (clients"))).toHaveLength(1);
   if (width >= 64) expect(lines.some(line => line.includes("Gateway (clients · port 3000)"))).toBe(true);
   expect(lines.some(line => line.trim() === "3000)" || line.trim() === "management")).toBe(false);
-  const workspaceRow = lines.findIndex(line => line.includes("Workspace path"));
-  expect(workspaceRow).toBeGreaterThanOrEqual(0);
-  expect(lines[workspaceRow]).not.toContain("DO-NOT-WRAP");
-  expect(lines[workspaceRow + 1]?.startsWith("/Volumes/Projects/atom_neo/very")).toBe(false);
+  expect(lines.filter(line => line.startsWith("workspace:"))).toHaveLength(1);
 });
 
 test("Configure Escape asks for quit confirmation", async () => {

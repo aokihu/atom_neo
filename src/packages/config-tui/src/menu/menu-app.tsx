@@ -32,7 +32,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const [error, setError] = useState(initialError ?? "");
   const [notice, setNotice] = useState("");
   const [quitConfirm, setQuitConfirm] = useState(false);
-  const [workspaceEditing, setWorkspaceEditing] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspacePromptFrom>();
   const [workspaceError, setWorkspaceError] = useState("");
   const [pendingWorkspace, setPendingWorkspace] = useState<string>();
@@ -49,9 +48,9 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
 
   useEffect(() => {
     if (quitConfirm) terminal.blocked("Quit confirmation");
-    else if (workspacePrompt || workspaceEditing || pendingWorkspace) terminal.blocked("Workspace confirmation");
+    else if (workspacePrompt || pendingWorkspace) terminal.blocked("Workspace confirmation");
     else terminal.idle("Ready");
-  }, [terminal, quitConfirm, workspacePrompt, workspaceEditing, pendingWorkspace]);
+  }, [terminal, quitConfirm, workspacePrompt, pendingWorkspace]);
 
   const refreshStatuses = async () => {
     const [gatewayState, coreState] = await Promise.all([
@@ -88,7 +87,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const go = (next: MenuRoute) => {
     setError("");
     setNotice("");
-    setWorkspaceEditing(false);
     setWorkspacePrompt(undefined);
     setWorkspaceError("");
     setPendingWorkspace(undefined);
@@ -232,57 +230,13 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
               workspace,
               gateway,
               core,
-              suspended: workspaceEditing || Boolean(pendingWorkspace),
-              onWorkspace: () => setWorkspaceEditing(true),
+              suspended: Boolean(workspacePrompt) || Boolean(pendingWorkspace),
+              onWorkspaceRequested: () => requestWorkspace("configure"),
               onThemeChange: setTheme,
               notice,
               error,
             }}
           />
-          {workspaceEditing ? (
-            <MenuPrompt
-              title="Configure / Workspace"
-              label="Workspace path"
-              value={workspace}
-              placeholder={workspace}
-              error={error}
-              onSubmit={(value) => {
-                const problem = actions.validateWorkspace(value);
-                if (problem) {
-                  setError(problem);
-                  return;
-                }
-                const target = actions.normalizeWorkspace(value);
-                setError("");
-                setWorkspaceEditing(false);
-                if (target === workspace) return;
-                setPendingWorkspace(target);
-              }}
-              onCancel={() => {
-                setError("");
-                setWorkspaceEditing(false);
-              }}
-              hint="Enter continue · Esc cancel"
-            />
-          ) : null}
-          {pendingWorkspace ? (
-            <MenuConfirm
-              title="Switch workspace"
-              message="Switch workspace? Unsaved Configure changes will be discarded."
-              confirmLabel="Switch"
-              onConfirm={() => {
-                actions.setWorkspace(pendingWorkspace);
-                const settings = actions.refreshSettings();
-                setWorkspace(pendingWorkspace);
-                setTheme(settings.theme);
-                setGatewayPort(settings.gatewayPort);
-                setPendingWorkspace(undefined);
-                setError("");
-                setNotice("");
-              }}
-              onCancel={() => setPendingWorkspace(undefined)}
-            />
-          ) : null}
         </>
       ) : route.name === "workspace" ? (
         <MenuPrompt
@@ -375,6 +329,15 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
             setWorkspaceError("");
           }}
           hint="Enter save · Esc cancel"
+        />
+      ) : null}
+      {pendingWorkspace ? (
+        <MenuConfirm
+          title="Switch workspace"
+          message="Switch workspace? Unsaved Configure changes will be discarded."
+          confirmLabel="Switch"
+          onConfirm={() => applyWorkspace(pendingWorkspace)}
+          onCancel={() => setPendingWorkspace(undefined)}
         />
       ) : null}
       </MenuChromeProvider>
