@@ -77,7 +77,7 @@ atom config gateway [--sandbox <path>]
 
 - `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。
 - `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 WorkspacePicker。`W`/`C` 不区分 Shift（Shift+W / Shift+C 等价），Ctrl/Meta 组合不触发。
-- WorkspacePicker 使用 `<input>` 预填当前 workspace，并列出 current / parent / `~` / 输入路径的直接子目录（最多 12 条）作为 `ScrollBox` 建议；输入过滤，`↑/↓` 选择，`Tab` 补全，`Enter` 使用选中项或输入路径，`Esc` 取消。相对路径相对**当前 workspace**解析，`~` 展开为 home。建议窗口按终端高度显示最多 6 行，选中项（含末尾 fzf 行）自动保持在可见窗口内；空间不足时隐藏建议列表，优先保证 error/footer/hint/底部边框不重叠。窄屏使用短标签（current / `../name` / `~` / `d00/`），宽屏保留完整路径。空输入提示 `Workspace path is required`。
+- WorkspacePicker 使用 `<input>` 预填当前 workspace，并列出 current / parent / `~` / 输入路径的直接子目录（最多 12 条）作为 `ScrollBox` 建议；输入过滤，`↑/↓` 选择，`Tab` 补全，`Enter` 使用选中项或输入路径，`Esc` 取消。相对路径相对**当前 workspace**解析，`~` 展开为 home。建议窗口按终端高度显示最多 6 行，选中项（含末尾 fzf 行）自动保持在可见窗口内；空间不足时隐藏建议列表，优先保证 error/footer/hint/底部边框不重叠。窄屏使用短标签（current / `../name` / `~` / `d00/`），宽屏保留完整路径。`width < 60` 时 footer 使用 `no fzf · type a path` / `Ctrl+F fzf`，hint 使用 `↑↓ · Tab · Enter · Esc`；宽屏保留完整文案。空输入提示 `Workspace path is required`。
 - fzf 可用时显示 “Browse with fzf…” 并支持 `Ctrl+F`；不可用时隐藏该行，footer 显示 `fzf not installed · type a path or choose a suggestion`，手动输入始终可用。fzf exit 1/130 视为取消/无匹配，其他非零显示 stderr 摘要并停留 Picker；选中路径仍走 validate/normalize。
 - Home `C` 复制 workspace；Gateway diagnostics/logs 与 diff 预览仍用 `C` 复制。
 - `Del` 在 History 删除选中 session：先弹 `MenuConfirm`，取消不得调用删除 API；active 或 attached session 在 UI 与 Core 双重拒绝。

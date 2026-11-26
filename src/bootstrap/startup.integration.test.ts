@@ -452,7 +452,12 @@ integration("MenuApp W opens the workspace prompt at 100/64/40 columns", async (
       expect(result.tail).toContain("Workspace path");
       expect(result.tail).toContain("d0");
       expect(result.tail).toContain("~");
-      expect(result.tail).toContain("fzf not insta");
+      if (cols < 60) {
+        expect(result.tail).toContain("no fzf · type a path");
+        expect(result.tail).toContain("↑↓ · Tab · Enter · Esc");
+      } else {
+        expect(result.tail).toContain("fzf not insta");
+      }
       expect(existsSync(join(path, "config.json"))).toBe(false);
     } finally {
       rmSync(path, { recursive: true, force: true });

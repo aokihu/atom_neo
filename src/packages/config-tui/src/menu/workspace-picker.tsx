@@ -205,6 +205,7 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
     [value, current, fzfAvailable],
   );
   const contentWidth = Math.min(88, Math.max(20, width - 4)) - 4;
+  const compactHints = width < 60;
   const compactLabels = contentWidth < 64;
   const displaySuggestions = compactLabels
     ? suggestions.map(suggestion => ({ ...suggestion, label: shortSuggestionLabel(suggestion) }))
@@ -263,7 +264,7 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
 
   const choose = () => {
     if (busy) return;
-    const suggestion = selected >= 0 ? suggestions[selected] : undefined;
+    const suggestion = maxVisible > 0 && selected >= 0 ? suggestions[selected] : undefined;
     if (suggestion?.kind === "fzf") {
       void runFzf();
       return;
@@ -279,6 +280,7 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
       return;
     }
     if (event.ctrl || event.meta) return;
+    if (maxVisible === 0 && (key === "up" || key === "down" || key === "tab")) return;
     if (key === "up" || key === "down") {
       const firstChild = suggestions.findIndex(item => item.kind === "child");
       const delta = key === "down" ? 1 : -1;
@@ -313,7 +315,7 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
       titlePadding={0}
       interactive={false}
       onClose={onCancel}
-      hint="↑/↓ select · Tab complete · Enter choose · Esc cancel"
+      hint={compactHints ? "↑↓ · Tab · Enter · Esc" : "↑/↓ select · Tab complete · Enter choose · Esc cancel"}
       hintTruncate
     >
       <box flexDirection="column" flexGrow={1} minHeight={0}>
@@ -370,8 +372,8 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
         ) : null}
         <text fg={colors.text.muted} flexShrink={0} wrapMode="none" truncate>
           {fzfAvailable
-            ? (busy ? "Opening fzf…" : "Ctrl+F browse with fzf")
-            : "fzf not installed · type a path or choose a suggestion"}
+            ? (busy ? "Opening fzf…" : compactHints ? "Ctrl+F fzf" : "Ctrl+F browse with fzf")
+            : compactHints ? "no fzf · type a path" : "fzf not installed · type a path or choose a suggestion"}
         </text>
       </box>
     </Modal>

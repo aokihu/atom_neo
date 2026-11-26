@@ -117,7 +117,16 @@ function selectedLine(frame: string): string {
 }
 
 function footerLine(frame: string): string {
-  return frame.split("\n").find(line => line.includes("fzf not insta") || line.includes("Ctrl+F browse")) ?? "";
+  return frame.split("\n").find(line =>
+    line.includes("fzf not insta")
+    || line.includes("Ctrl+F browse")
+    || line.includes("no fzf · type a path")
+    || line.includes("Ctrl+F fzf")
+  ) ?? "";
+}
+
+function hintLine(frame: string): string {
+  return frame.split("\n").find(line => line.includes("↑/↓ select") || line.includes("↑↓") || line.includes("Tab complete")) ?? "";
 }
 
 function bottomBorderLine(frame: string): string {
@@ -314,16 +323,36 @@ describe("WorkspacePicker", () => {
       const frame = picker.frame();
       expect(frame).toContain("v9.9.9");
       expect(frame).toContain("Home / Configure / Gateway");
-      const footer = footerLine(frame);
-      expect(footer).toContain("fzf not insta");
+      const footer = footerLine(frame).replace(/[│]/g, "").trim();
+      if (width < 60) {
+        expect(footer).toBe("no fzf · type a path");
+        const hint = hintLine(frame).replace(/[│]/g, "").trim();
+        expect(hint).toBe("↑↓ · Tab · Enter · Esc");
+        expect(hint).not.toContain("…");
+      } else {
+        expect(footer).toContain("fzf not insta");
+        expect(frame).toContain("↑/↓ select");
+      }
       expect(footer).not.toContain(root);
       expect(footer).not.toContain("dir-0");
-      expect(frame).toContain("↑/↓ select");
       const bottom = bottomBorderLine(frame);
       expect(bottom).toContain("└");
       expect(bottom).toContain("┘");
     },
   );
+
+  test("40-column fzf footer uses the short Ctrl+F copy", async () => {
+    const root = sandbox();
+    const picker = await mountPicker({
+      current: root,
+      fzfPath: null,
+      width: 40,
+      height: 26,
+      browse: async () => ({ status: "cancelled" }),
+    });
+    const footer = footerLine(picker.frame()).replace(/[│]/g, "").trim();
+    expect(footer).toBe("Ctrl+F fzf");
+  });
 
   test("maps fzf exit codes, whitespace paths and stderr summaries", () => {
     expect(fzfExitResult(0, "/tmp/my workspace\n", "")).toEqual({ status: "selected", path: "/tmp/my workspace" });
@@ -359,16 +388,18 @@ describe("WorkspacePicker", () => {
 
     const frame = picker.frame();
     expect(frame).toContain("Workspace does not exist");
-    const footer = footerLine(frame);
-    expect(footer).toContain("fzf not insta");
+    const footer = footerLine(frame).replace(/[│]/g, "").trim();
+    expect(footer).toBe("no fzf · type a path");
     expect(footer).not.toContain("/missing");
     expect(footer).not.toContain("d0/");
+    const hint = hintLine(frame).replace(/[│]/g, "").trim();
+    expect(hint).toBe("↑↓ · Tab · Enter · Esc");
     const bottom = bottomBorderLine(frame);
     expect(bottom).toContain("└");
     expect(bottom).toContain("┘");
 
     const lines = frame.split("\n");
-    const footerIndex = lines.findIndex(line => line.includes("fzf not insta"));
+    const footerIndex = lines.findIndex(line => line.includes("no fzf · type a path"));
     const bottomIndex = lines.reduce(
       (found, line, index) => line.includes("└") && line.includes("┘") ? index : found,
       -1,
@@ -379,6 +410,17 @@ describe("WorkspacePicker", () => {
       expect(lines[index]).not.toContain("▸");
       expect(lines[index]).not.toContain(root);
     }
+
+    await picker.press("ARROW_DOWN");
+    await picker.press("TAB");
+    await picker.press("RETURN");
+    expect(picker.submitted).toEqual([]);
+    expect(picker.frame()).toContain("Workspace does not exist");
+
+    await picker.clear("/missing");
+    await picker.type(root);
+    await picker.press("RETURN");
+    expect(picker.submitted).toEqual([root]);
 
     await picker.press("ESCAPE");
     expect(picker.cancelled()).toBe(1);

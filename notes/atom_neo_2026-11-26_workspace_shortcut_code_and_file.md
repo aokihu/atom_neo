@@ -361,7 +361,9 @@ export function WorkspacePicker({ current, ...props }: WorkspacePickerProps) {
 
 - 不使用 `<select>`
 - suggestions 来源：current、parent、home、输入路径的直接子目录
-- 建议窗口按 Modal/终端高度计算最多 6 行，`windowStart` 保证选中项（含末尾 fzf 行）可见
+- 建议窗口按 Modal/终端高度计算最多 6 行，`windowStart` 保证选中项（含末尾 fzf 行）可见；空间不足隐藏列表
+- 隐藏列表时 ↑/↓/Tab 不改变选择，Enter 只按输入框内容校验
+- 窄屏（width < 60）footer/hint 使用短文案；contentWidth < 64 使用短标签
 - 相对路径相对当前 workspace；空输入显示 `Workspace path is required`
 - fzf 可用：`Ctrl+F` / “Browse with fzf…”
 - fzf 不可用：隐藏该行，Input + 本地建议 + 手动输入作为 fallback

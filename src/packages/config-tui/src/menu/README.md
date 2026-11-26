@@ -38,7 +38,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 ## 测试
 
 - `menu-app.test.tsx`：Home、Home/Configure/Gateway 的 W workspace、扁平 Configure、embedded Wizard、Save & Exit、切换确认/取消、failure/Quit、100/64/40 顶栏。
-- `workspace-picker.test.tsx`：输入过滤、↑/↓/Tab/Enter/Esc、子目录/父目录/home、12 子目录可见窗口、fzfPath=null fallback、fzf exit 1/130/2、注入 browse 的选中/取消/错误、40/100 列布局。
+- `workspace-picker.test.tsx`：输入过滤、↑/↓/Tab/Enter/Esc、子目录/父目录/home、12 子目录可见窗口、隐藏列表输入隔离、窄屏短标签/footer、fzfPath=null fallback、fzf exit 1/130/2、注入 browse 的选中/取消/错误、40/100 列布局。
 - `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
 - `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。
 - `config-diff.test.ts`：白名单字段、env key-only、无变化空 diff、secret 不出现。
