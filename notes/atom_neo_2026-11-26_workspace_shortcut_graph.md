@@ -251,9 +251,10 @@ W4 no-config notice + docs/PTY
 W
   ▼
 WorkspacePicker
-  ├─ Input value
+  ├─ Input value（相对路径基于当前 workspace）
   ├─ readdir(current/typed dir)
   ├─ suggestions: current/parent/home/children/fzf
+  ├─ windowStart + maxVisible（最多 6 行）
   └─ keyboard ↑/↓/Tab/Enter/Esc
         │
         ├─ Enter valid path

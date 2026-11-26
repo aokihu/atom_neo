@@ -437,21 +437,26 @@ integration("MenuApp W opens the workspace prompt at 100/64/40 columns", async (
   mkdirSync(bin, { recursive: true });
   symlinkSync(python!, join(bin, "python3"));
   for (const cols of [100, 64, 40]) {
-    const path = emptySandbox(`menuapp-workspace-${cols}`);
-    const result = await driveMenu([
-      { wait: "Session", delay: 0.2, send: "w" },
-      { wait: "Workspace path", delay: 0.2, send: "\r\x03" },
-    ], [binary, "menu", "--sandbox", path], join(temp, `menuapp-workspace-${cols}-home`), {
-      ATOM_PTY_COLS: String(cols),
-      ATOM_PTY_ROWS: "26",
-      PATH: bin,
-    });
-    expect(result.commands).toEqual([]);
-    expect(result.tail).toContain("Workspace path");
-    expect(result.tail).toContain(`menuapp-workspace-${cols}`);
-    expect(result.tail).toContain("~");
-    expect(result.tail).toContain("fzf not insta");
-    expect(existsSync(join(path, "config.json"))).toBe(false);
+    const path = mkdtempSync(join("/tmp", `atom-ws-${cols}-`));
+    for (let index = 0; index < 4; index++) mkdirSync(join(path, `d${index}`));
+    try {
+      const result = await driveMenu([
+        { wait: "Session", delay: 0.2, send: "w" },
+        { wait: "Workspace path", delay: 0.2, send: "\r\x03" },
+      ], [binary, "menu", "--sandbox", path], join(temp, `menuapp-workspace-${cols}-home`), {
+        ATOM_PTY_COLS: String(cols),
+        ATOM_PTY_ROWS: "26",
+        PATH: bin,
+      });
+      expect(result.commands).toEqual([]);
+      expect(result.tail).toContain("Workspace path");
+      expect(result.tail).toContain("d0");
+      expect(result.tail).toContain("~");
+      expect(result.tail).toContain("fzf not insta");
+      expect(existsSync(join(path, "config.json"))).toBe(false);
+    } finally {
+      rmSync(path, { recursive: true, force: true });
+    }
   }
 }, 30000);
 

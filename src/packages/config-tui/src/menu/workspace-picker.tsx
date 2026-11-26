@@ -7,12 +7,18 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { Modal } from "../modal";
 import { MenuScroll } from "./menu-scroll";
+import { useMenuChrome } from "./menu-frame";
 
 export type WorkspaceSuggestion = {
   path: string;
   label: string;
   kind: "current" | "parent" | "home" | "child" | "fzf";
 };
+
+export type WorkspaceBrowseResult =
+  | { status: "selected"; path: string }
+  | { status: "cancelled" }
+  | { status: "error"; message: string };
 
 export function expandHomePath(path: string, home = homedir()): string {
   const trimmed = path.trim();
@@ -92,8 +98,12 @@ type BunRuntime = {
   spawn(command: string[], options: {
     stdin: "inherit";
     stdout: "pipe";
-    stderr: "inherit";
-  }): { stdout: ReadableStream<Uint8Array>; exited: Promise<number> };
+    stderr: "pipe";
+  }): {
+    stdout: ReadableStream<Uint8Array>;
+    stderr: ReadableStream<Uint8Array>;
+    exited: Promise<number>;
+  };
 };
 
 const bunRuntime = (globalThis as { Bun?: BunRuntime }).Bun;
@@ -106,8 +116,25 @@ function detectFzf(): string | null {
   }
 }
 
-async function browseWithFzf(renderer: ReturnType<typeof useRenderer>, fzfPath: string, root: string): Promise<string | undefined> {
-  if (!bunRuntime) throw new Error("fzf requires the Bun runtime");
+function stderrSummary(stderr: string): string {
+  const first = stderr.split("\n").map(line => line.trim()).find(Boolean);
+  if (!first) return "";
+  return first.length > 160 ? `${first.slice(0, 157)}…` : first;
+}
+
+/** fzf exits 1/130 for cancel/no-match; other non-zero codes are errors. */
+export function fzfExitResult(code: number, stdout: string, stderr: string): WorkspaceBrowseResult {
+  if (code === 130 || code === 1) return { status: "cancelled" };
+  if (code !== 0) {
+    const summary = stderrSummary(stderr);
+    return { status: "error", message: `fzf exited with code ${code}${summary ? `: ${summary}` : ""}` };
+  }
+  const path = stdout.split("\n").map(line => line.trim()).find(Boolean);
+  return path ? { status: "selected", path } : { status: "cancelled" };
+}
+
+async function browseWithFzf(renderer: ReturnType<typeof useRenderer>, fzfPath: string, root: string): Promise<WorkspaceBrowseResult> {
+  if (!bunRuntime) return { status: "error", message: "fzf requires the Bun runtime" };
   let suspended = false;
   try {
     await renderer.suspend();
@@ -122,10 +149,13 @@ async function browseWithFzf(renderer: ReturnType<typeof useRenderer>, fzfPath: 
       "--prompt=Workspace > ",
       "--border",
       "--info=inline",
-    ], { stdin: "inherit", stdout: "pipe", stderr: "inherit" });
-    const [output, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    if (code !== 0) return undefined;
-    return output.split("\n").map(line => line.trim()).find(Boolean);
+    ], { stdin: "inherit", stdout: "pipe", stderr: "pipe" });
+    const [output, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return fzfExitResult(code, output, stderr);
   } finally {
     if (suspended) await renderer.resume();
   }
@@ -139,10 +169,11 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
   /** `undefined` detects fzf; `null` forces the local fallback. */
   fzfPath?: string | null;
   /** Test seam; skips suspension and real process spawning. */
-  browse?: (root: string) => Promise<string | undefined>;
+  browse?: (root: string) => Promise<WorkspaceBrowseResult>;
 }) {
   const { colors } = useTheme();
-  const { width } = useTerminalDimensions();
+  const { width, height: terminalHeight } = useTerminalDimensions();
+  const { version, breadcrumb } = useMenuChrome();
   const renderer = useRenderer();
   const inputRef = useRef<InputRenderable>(null);
   const [value, setValue] = useState(current);
@@ -156,12 +187,24 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
     [value, current, fzfAvailable],
   );
   const contentWidth = Math.min(88, Math.max(20, width - 4)) - 4;
+  const centeredTop = Math.floor(terminalHeight / 4);
+  const modalHeight = Math.min(20, Math.max(6, terminalHeight - centeredTop - 2));
+  const usableRows = modalHeight - 2 - 1 - 2 - (breadcrumb ? 1 : 0);
+  const maxVisible = Math.max(1, Math.min(6, usableRows - 6 - (error ? 1 : 0)));
+  const windowStart = selected < 0
+    ? 0
+    : Math.max(0, Math.min(selected - Math.floor(maxVisible / 2), suggestions.length - maxVisible));
+  const visibleSuggestions = suggestions.slice(windowStart, windowStart + maxVisible);
 
   useEffect(() => {
     if (selected >= suggestions.length) setSelected(-1);
   }, [selected, suggestions.length]);
 
   const submit = (raw: string) => {
+    if (!raw.trim()) {
+      setError("Workspace path is required");
+      return;
+    }
     const target = resolveWorkspacePath(raw, homedir(), resolveWorkspacePath(current));
     const problem = validateWorkspace(target);
     if (problem) {
@@ -183,8 +226,9 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
     setError("");
     try {
       const root = fzfRoot(value, current);
-      const picked = browse ? await browse(root) : await browseWithFzf(renderer, detected!, root);
-      if (picked) submit(picked);
+      const result = browse ? await browse(root) : await browseWithFzf(renderer, detected!, root);
+      if (result.status === "selected") submit(result.path);
+      else if (result.status === "error") setError(result.message);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -222,7 +266,8 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
       });
     } else if (key === "tab") {
       const automatic = suggestions.findIndex(item => item.kind === "child");
-      const suggestion = suggestions[selected >= 0 ? selected : Math.max(0, automatic)];
+      if (selected < 0 && automatic < 0) return;
+      const suggestion = suggestions[selected >= 0 ? selected : automatic];
       if (!suggestion || suggestion.kind === "fzf") return;
       setValue(suggestion.path);
       setSelected(suggestions.indexOf(suggestion));
@@ -236,12 +281,16 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
     <Modal
       open
       title="ATOM NEO · Workspace"
+      breadcrumb={breadcrumb}
+      headerRight={version ? <text fg={colors.text.muted} wrapMode="none">v{version}</text> : undefined}
       titleTruncate
       width={88}
-      height={20}
+      height={modalHeight}
+      titlePadding={0}
       interactive={false}
       onClose={onCancel}
       hint="↑/↓ select · Tab complete · Enter choose · Esc cancel"
+      hintTruncate
     >
       <box flexDirection="column" flexGrow={1} minHeight={0}>
         <text fg={colors.text.secondary} flexShrink={0}>Workspace path</text>
@@ -263,6 +312,10 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
               setSelected(-1);
               setError("");
             }}
+            onKeyDown={(event) => {
+              const key = event.name.toLowerCase();
+              if (key === "up" || key === "down" || key === "tab") event.preventDefault();
+            }}
             onSubmit={choose}
             backgroundColor={colors.bg.input}
             focusedBackgroundColor={colors.bg.input}
@@ -270,18 +323,23 @@ export function WorkspacePicker({ current, validateWorkspace, onSubmit, onCancel
             placeholderColor={colors.text.muted}
           />
         </box>
-        {error ? <text fg={colors.status.error} flexShrink={0}>{error}</text> : null}
+        {error ? (
+          <text fg={colors.status.error} flexShrink={0} wrapMode="none" truncate>{error}</text>
+        ) : null}
         <box flexGrow={1} minHeight={0} marginTop={1}>
-          <MenuScroll height={9} width="100%" focusable={false}>
-            {suggestions.map((suggestion, index) => (
-              <SelectableRow
-                key={`${suggestion.kind}:${suggestion.path}`}
-                selected={index === selected}
-                label={suggestion.label}
-                labelWidth={Math.max(10, contentWidth - 2)}
-                truncate
-              />
-            ))}
+          <MenuScroll height={maxVisible} width="100%" focusable={false}>
+            {visibleSuggestions.map((suggestion, index) => {
+              const itemIndex = windowStart + index;
+              return (
+                <SelectableRow
+                  key={`${suggestion.kind}:${suggestion.path}`}
+                  selected={itemIndex === selected}
+                  label={suggestion.label}
+                  labelWidth={Math.max(10, contentWidth - 2)}
+                  truncate
+                />
+              );
+            })}
           </MenuScroll>
         </box>
         <text fg={colors.text.muted} flexShrink={0} wrapMode="none" truncate>

@@ -7,7 +7,9 @@ import { act } from "react";
 import { createRoot } from "@opentui/react";
 import { createTestRenderer } from "@opentui/core/testing";
 import { ThemeProvider } from "@atom-neo/tui-kit";
-import { WorkspacePicker, buildWorkspaceSuggestions, resolveWorkspacePath } from "./workspace-picker";
+import { MenuChromeProvider } from "./menu-frame";
+import { WorkspacePicker, buildWorkspaceSuggestions, fzfExitResult, resolveWorkspacePath } from "./workspace-picker";
+import type { WorkspaceBrowseResult } from "./workspace-picker";
 
 const cleanup: Array<() => Promise<void>> = [];
 const tempDirs: string[] = [];
@@ -35,32 +37,37 @@ function validate(path: string): string | undefined {
 async function mountPicker(options: {
   current: string;
   fzfPath?: string | null;
-  browse?: (root: string) => Promise<string | undefined>;
+  browse?: (root: string) => Promise<WorkspaceBrowseResult>;
   onSubmit?: (path: string) => void;
   onCancel?: () => void;
+  width?: number;
+  height?: number;
+  chrome?: { version?: string; breadcrumb?: string };
 }) {
   const reactEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   reactEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-  const setup = await createTestRenderer({ width: 100, height: 30 });
+  const setup = await createTestRenderer({ width: options.width ?? 100, height: options.height ?? 30 });
   const root = createRoot(setup.renderer);
   const submitted: string[] = [];
   let cancelled = 0;
   await act(async () => root.render(
     <ThemeProvider theme="edex">
-      <WorkspacePicker
-        current={options.current}
-        validateWorkspace={validate}
-        fzfPath={options.fzfPath}
-        browse={options.browse}
-        onSubmit={(path) => {
-          submitted.push(path);
-          options.onSubmit?.(path);
-        }}
-        onCancel={() => {
-          cancelled += 1;
-          options.onCancel?.();
-        }}
-      />
+      <MenuChromeProvider version={options.chrome?.version} breadcrumb={options.chrome?.breadcrumb}>
+        <WorkspacePicker
+          current={options.current}
+          validateWorkspace={validate}
+          fzfPath={options.fzfPath}
+          browse={options.browse}
+          onSubmit={(path) => {
+            submitted.push(path);
+            options.onSubmit?.(path);
+          }}
+          onCancel={() => {
+            cancelled += 1;
+            options.onCancel?.();
+          }}
+        />
+      </MenuChromeProvider>
     </ThemeProvider>,
   ));
   const settle = async () => {
@@ -177,7 +184,7 @@ describe("WorkspacePicker", () => {
     const picked = await mountPicker({
       current: root,
       fzfPath: null,
-      browse: async () => join(root, "beta"),
+      browse: async () => ({ status: "selected", path: join(root, "beta") }),
     });
     expect(picked.frame()).toContain("Browse with fzf…");
     await picked.press("f", { ctrl: true });
@@ -186,7 +193,7 @@ describe("WorkspacePicker", () => {
     const cancelled = await mountPicker({
       current: root,
       fzfPath: null,
-      browse: async () => undefined,
+      browse: async () => ({ status: "cancelled" }),
     });
     await cancelled.press("f", { ctrl: true });
     expect(cancelled.submitted).toEqual([]);
@@ -196,11 +203,95 @@ describe("WorkspacePicker", () => {
     const failed = await mountPicker({
       current: root,
       fzfPath: null,
-      browse: async () => { throw new Error("fzf failed"); },
+      browse: async () => ({ status: "error", message: "fzf exited with code 2: boom" }),
     });
     await failed.press("f", { ctrl: true });
     expect(failed.submitted).toEqual([]);
-    expect(failed.frame()).toContain("fzf failed");
+    expect(failed.frame()).toContain("fzf exited with code 2");
+  });
+
+  test("Tab with no matching child leaves the typed input intact", async () => {
+    const root = sandbox();
+    const picker = await mountPicker({ current: root, fzfPath: null });
+    await picker.clear(root);
+    await picker.type("/definitely-missing");
+    await picker.press("TAB");
+    expect(picker.frame()).toContain("/definitely-missing");
+    await picker.press("RETURN");
+    expect(picker.frame()).toContain("Workspace does not exist");
+    expect(picker.submitted).toEqual([]);
+  });
+
+  test("empty input reports that a workspace path is required", async () => {
+    const root = sandbox();
+    const picker = await mountPicker({ current: root, fzfPath: null });
+    await picker.clear(root);
+    await picker.press("RETURN");
+    expect(picker.frame()).toContain("Workspace path is required");
+    expect(picker.submitted).toEqual([]);
+  });
+
+  test("keeps the selected item visible when moving through 12 children", async () => {
+    const root = mkdtempSync(join("/tmp", "atom-picker-window-"));
+    tempDirs.push(root);
+    for (let index = 0; index < 12; index++) mkdirSync(join(root, `d${String(index).padStart(2, "0")}`));
+    const picker = await mountPicker({ current: root, fzfPath: null, width: 100, height: 40 });
+    for (let index = 0; index < 14; index++) await picker.press("ARROW_DOWN");
+    expect(picker.frame()).toContain(join(root, "d11"));
+    await picker.press("RETURN");
+    expect(picker.submitted).toEqual([join(root, "d11")]);
+  });
+
+  test("keeps the fzf row visible at the end of 12 children", async () => {
+    const root = mkdtempSync(join("/tmp", "atom-picker-fzf-"));
+    tempDirs.push(root);
+    for (let index = 0; index < 12; index++) mkdirSync(join(root, `d${String(index).padStart(2, "0")}`));
+    const roots: string[] = [];
+    const picker = await mountPicker({
+      current: root,
+      fzfPath: null,
+      browse: async (browseRoot) => {
+        roots.push(browseRoot);
+        return { status: "cancelled" };
+      },
+      width: 100,
+      height: 40,
+    });
+    for (let index = 0; index < 15; index++) await picker.press("ARROW_DOWN");
+    expect(picker.frame()).toContain("Browse with fzf…");
+    await picker.press("RETURN");
+    expect(roots).toHaveLength(1);
+    expect(picker.submitted).toEqual([]);
+  });
+
+  test.each([{ width: 40, height: 26 }, { width: 100, height: 26 }, { width: 100, height: 40 }])(
+    "layout keeps footer, hint and border at $width×$height",
+    async ({ width, height }) => {
+      const root = mkdtempSync(join("/tmp", "atom-picker-layout-"));
+      tempDirs.push(root);
+      for (let index = 0; index < 4; index++) mkdirSync(join(root, `dir-${index}`));
+      const picker = await mountPicker({
+        current: root,
+        fzfPath: null,
+        width,
+        height,
+        chrome: { version: "9.9.9", breadcrumb: "Home / Configure / Gateway" },
+      });
+      const frame = picker.frame();
+      expect(frame).toContain("v9.9.9");
+      expect(frame).toContain("Home / Configure / Gateway");
+      expect(frame).toContain("fzf not insta");
+      expect(frame).toContain("↑/↓ select");
+      expect(frame).toContain("└");
+    },
+  );
+
+  test("maps fzf exit codes to selected, cancelled and error results", () => {
+    expect(fzfExitResult(0, "/tmp/alpha\n", "")).toEqual({ status: "selected", path: "/tmp/alpha" });
+    expect(fzfExitResult(0, "", "")).toEqual({ status: "cancelled" });
+    expect(fzfExitResult(1, "", "")).toEqual({ status: "cancelled" });
+    expect(fzfExitResult(130, "", "")).toEqual({ status: "cancelled" });
+    expect(fzfExitResult(2, "", "boom\nmore")).toEqual({ status: "error", message: "fzf exited with code 2: boom" });
   });
 
   test("invalid paths show inline errors without leaving the picker", async () => {

@@ -339,7 +339,11 @@ type WorkspacePickerProps = {
   onSubmit: (path: string) => void;
   onCancel: () => void;
   fzfPath?: string | null;          // undefined=detect Bun.which, null=fallback
-  browse?: (root: string) => Promise<string | undefined>; // test seam
+  browse?: (root: string) => Promise<
+    { status: "selected"; path: string } |
+    { status: "cancelled" } |
+    { status: "error"; message: string }
+  >; // test seam
 };
 
 export function WorkspacePicker({ current, ...props }: WorkspacePickerProps) {
@@ -357,9 +361,11 @@ export function WorkspacePicker({ current, ...props }: WorkspacePickerProps) {
 
 - 不使用 `<select>`
 - suggestions 来源：current、parent、home、输入路径的直接子目录
+- 建议窗口按 Modal/终端高度计算最多 6 行，`windowStart` 保证选中项（含末尾 fzf 行）可见
+- 相对路径相对当前 workspace；空输入显示 `Workspace path is required`
 - fzf 可用：`Ctrl+F` / “Browse with fzf…”
 - fzf 不可用：隐藏该行，Input + 本地建议 + 手动输入作为 fallback
-- fzf 取消/失败：返回 Picker，不修改
+- fzf exit 1/130：取消/无匹配，返回 Picker；其他非零：stderr 摘要 inline error
 - fzf 选中：仍调用 `validateWorkspace` / `normalizeWorkspace`
 - Configure 仍走未保存确认
 
@@ -370,10 +376,18 @@ async function browseWithFzf(renderer, root) {
   await renderer.suspend();
   try {
     const proc = Bun.spawn(["fzf", "--walker=dir,follow,hidden", `--walker-root=${root}`, ...], {
-      stdin: "inherit", stdout: "pipe", stderr: "inherit",
+      stdin: "inherit", stdout: "pipe", stderr: "pipe",
     });
-    const out = await new Response(proc.stdout).text();
-    return (await proc.exited) === 0 ? out.trim() : undefined;
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code === 1 || code === 130) return { status: "cancelled" };
+    if (code !== 0) return { status: "error", message: `fzf exited with code ${code}: ${err}` };
+    return out.trim()
+      ? { status: "selected", path: out.trim() }
+      : { status: "cancelled" };
   } finally {
     await renderer.resume();
   }
