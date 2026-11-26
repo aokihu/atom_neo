@@ -415,30 +415,44 @@ async function driveMenu(steps: MenuStep[], command: string[], home: string, ext
   return terminal;
 }
 
-integration("MenuApp Home, Gateway shortcut, workspace gate, and quit confirmation", async () => {
+integration("MenuApp Home, Gateway workspace prompt, and quit confirmation", async () => {
   const path = sandbox("menuapp-home");
   const home = join(temp, "menuapp-home-home");
   const result = await driveMenu([
     { wait: "Session", send: "\x1b[B\r", keyDelay: 0.08 },
-    { wait: "Continue to Gateway", send: "\r", keyDelay: 0.08 },
-    { wait: "Install client package", send: "\x1b" },
-    { wait: "Continue to Gateway", send: "\x1b[B\r", keyDelay: 0.08 },
+    { wait: "GATEWAY CLIENTS", send: "w" },
     { wait: "Workspace path", send: "\x1b" },
-    { wait: "Continue to Gateway", send: "\x1b" },
-    { wait: "copy workspace", send: "\x1b" },
+    { wait: "GATEWAY CLIENTS", send: "\x1b" },
+    { wait: "Esc quit", send: "\x1b" },
     { wait: "Cancel", send: "\r" },
   ], [binary, "menu", "--sandbox", path], home);
   expect(result.commands).toEqual([]);
   expect(existsSync(join(path, ".atom/gateway-runtime.json"))).toBe(false);
 }, 30000);
 
+integration("MenuApp W opens the workspace prompt at 100/64/40 columns", async () => {
+  for (const cols of [100, 64, 40]) {
+    const path = emptySandbox(`menuapp-workspace-${cols}`);
+    const result = await driveMenu([
+      { wait: "Session", delay: 0.2, send: "w" },
+      { wait: "Workspace path", send: "\x1b\x03" },
+    ], [binary, "menu", "--sandbox", path], join(temp, `menuapp-workspace-${cols}-home`), {
+      ATOM_PTY_COLS: String(cols),
+      ATOM_PTY_ROWS: "26",
+    });
+    expect(result.commands).toEqual([]);
+    expect(result.tail).toContain("Workspace path");
+    expect(existsSync(join(path, "config.json"))).toBe(false);
+  }
+}, 30000);
+
 integration("MenuApp Configure/Providers/Theme/Gateway entries and narrow layout", async () => {
   const path = sandbox("menuapp-configure");
   const home = join(temp, "menuapp-configure-home");
   const configured = await driveMenu([
-    { wait: "Providers (1)", send: "\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Providers (1)", send: "\r", keyDelay: 0.08 },
     { wait: "DEEPSEEK", send: "\x1b" },
-    { wait: "Theme (edex)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Theme (edex)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "background", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "#282a36", send: "\x03" },
   ], [binary, "config", "--sandbox", path], home);
@@ -496,25 +510,23 @@ integration("Menu shell stays single-line at 100/64/40 columns", async () => {
   }
 }, 90000);
 
-integration("unconfigured atom config gateway starts at Workspace and never writes config", async () => {
+integration("unconfigured atom config gateway opens Configure with a notice", async () => {
   const path = emptySandbox("empty-config-gateway");
   const result = await driveMenu([
-    { wait: "Workspace path", send: "\x03" },
+    { wait: "No config.json", send: "\x03" },
   ], [binary, "config", "gateway", "--sandbox", path], join(temp, "empty-config-gateway-home"));
   expect(result.commands).toEqual([]);
-  expect(result.tail).toContain("Gateway / Workspace");
+  expect(result.tail).not.toContain("Workspace path");
   expect(existsSync(join(path, "config.json"))).toBe(false);
 }, 30000);
 
 integration("unconfigured config saves the workspace and Gateway port without writing before save", async () => {
   const path = emptySandbox("empty-config-save");
   const result = await driveMenu([
-    { wait: "ATOM NEO · Configure", send: "\r" },
-    { wait: "ATOM NEO · Configure / Workspace", send: "\r" },
-    { wait: "Gateway (clients · port 3000)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Gateway (clients · port 3000)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "Install client package", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "GATEWAY PORT", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
-    { wait: "Gateway (clients · port 4321)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Gateway (clients · port 4321)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "SAVE & EXIT", send: "\r" },
     { wait: "Review changes before writing.", send: "\r" },
     { wait: "Saved", send: "\x03" },

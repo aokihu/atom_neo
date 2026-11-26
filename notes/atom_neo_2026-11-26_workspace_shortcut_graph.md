@@ -3,7 +3,7 @@
 > 项目：`atom_neo`
 > 日期：2026-11-26
 > 开发目标：`workspace_shortcut`
-> 状态：**设计已确认，待实施**。
+> 状态：**已实施（2026-11-26）**。
 >
 > 计划见 [plan](./atom_neo_2026-11-26_workspace_shortcut_plan.md)；
 > 文件与代码见 [code_and_file](./atom_neo_2026-11-26_workspace_shortcut_code_and_file.md)。

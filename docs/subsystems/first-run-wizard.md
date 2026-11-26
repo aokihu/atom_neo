@@ -4,7 +4,7 @@
 > **Package**: `@atom-neo/config-tui` (`src/packages/config-tui/`)
 > **启动方式**: 子进程（`spawnProcess` / `node:child_process`）或独立进程入口，与主进程隔离
 
-`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Save & Exit 停留 Configure；Cancel/Quit 返回 Home。Workspace 编辑使用覆盖层；确认切换 workspace 会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
+`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Save & Exit 停留 Configure；Cancel/Quit 返回 Home。Configure 菜单页按 `W` 修改当前进程 workspace；确认切换会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
 
 ---
 
@@ -83,20 +83,19 @@ src/packages/config-tui/
 │ workspace: /path/to/sandbox                                 │
 │ Gateway: offline      Core: offline                         │
 │                                                             │
-│ ▸ Workspace path        │  WORKSPACE PATH                   │
-│   Providers (1)         │                                   │
-│   Model Profiles        │  /path/to/sandbox                 │
-│   Decisions             │  config.json · .env · .atom       │
+│ ▸ Providers (1)         │  PROVIDERS                        │
+│   Model Profiles        │                                   │
+│   Decisions             │  No providers configured yet.     │
 │   Theme (edex)          │                                   │
 │   Gateway (port 3000)   │                                   │
 │   Save & Exit           │                                   │
 │   ‹ Back                │                                   │
 │                                                             │
-│ ↑/↓ move · Enter open · Esc back                            │
+│ ↑/↓ move · Enter open · W workspace · Esc back              │
 ╰─────────────────────────────────────────────────────────────╯
 ```
 
-- **左栏**：Configure 直接列出 Workspace 与 wizard 设置项，无 Advanced 层级。
+- **左栏**：Configure 直接列出 wizard 设置项，无 Advanced 层级；Workspace 通过 `W` 修改，不占菜单项。
 - **右栏**：随选中项实时显示 provider/模型、profiles、decisions、theme、Gateway 或 Save 目标。
 - 同一 `MenuScreen` 在 `>=80` 列分栏，`64–79` 列内联 detail，`<64` 列精简为单列。
 
@@ -140,7 +139,7 @@ Esc 逐层回退；根层 Esc 弹退出确认。
 
 ```text
 ConfigureView
-  ├─ Workspace path    → 覆盖层编辑，保持 wizard state
+  ├─ W                 → Workspace Prompt；路径变化先确认，Confirm 丢弃未保存状态并重挂载 WizardApp，Cancel 保留
   ├─ Providers (N)     → ProvidersView（左列表 + 右详情）→ ApiKeyModal → ModelsModal → 返回
   ├─ Model Profiles    → ProfilesModal（只列出 LLM；预填）
   ├─ Decisions         → DecisionsModal（fast、Prediction、Post-Conversation、Continuation）
@@ -155,7 +154,7 @@ ProjectModal 在 config 模式跳过（不重写 AGENTS.md）。
 
 ### Gateway 管理视图
 
-`atom config gateway [--sandbox <path>]` 可直接打开本视图；目标 sandbox 没有配置时先进入 Workspace path。`atom menu` 的 Gateway 快捷入口复用同一 GatewayModal，但必须先经过 WorkspaceGate；Configure → Gateway 是真实入口。`atom config` 不带 `gateway` 时打开统一 Configure 设置页。
+`atom config gateway [--sandbox <path>]` 有 config 时直接打开本视图；没有 config 时进入 Configure 并显示 `No config.json in <workspace>. Configure it first.`。`atom menu` 的 Home → Gateway 与 Configure → Gateway 都直接复用同一 GatewayModal，不再经过 WorkspaceGate；`W` 可修改当前进程 workspace。`atom config` 不带 `gateway` 时打开统一 Configure 设置页。
 
 `GatewayModal` 在保留端口编辑的同时提供实例管理；Gateway 离线时显示 `OFFLINE`，仍可执行 install/load/pack。
 

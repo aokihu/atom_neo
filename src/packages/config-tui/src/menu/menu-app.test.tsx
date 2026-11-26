@@ -315,7 +315,7 @@ test("empty breadcrumb renders workspace directly below the title", async () => 
   expect(lines.filter(line => line === "Home")).toHaveLength(0);
 });
 
-test("atom config opens Configure and atom config gateway requests workspace when unconfigured", async () => {
+test("atom config gateway opens Configure with a missing-config notice", async () => {
   const configured = await mount({ initialRoute: "configure" });
   expect(configured.frame()).toContain("ATOM NEO · Configure");
   expect(configured.frame()).not.toContain("Workspace path");
@@ -326,6 +326,7 @@ test("atom config opens Configure and atom config gateway requests workspace whe
     actions: actions({ hasConfig: () => false }),
   });
   expect(unconfigured.frame()).toContain("ATOM NEO · Configure");
+  expect(unconfigured.frame()).toContain("No config.json in /tmp/atom-menu. Configure it first.");
   expect(unconfigured.frame()).not.toContain("ATOM NEO · Workspace");
   expect(unconfigured.frame()).not.toContain("Workspace path");
 });

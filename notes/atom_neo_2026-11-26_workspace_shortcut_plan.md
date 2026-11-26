@@ -3,7 +3,7 @@
 > 项目：`atom_neo`
 > 日期：2026-11-26
 > 开发目标：`workspace_shortcut`
-> 状态：**设计已确认，待实施**。
+> 状态：**已实施（2026-11-26）**。
 >
 > 关联：
 > - [现有 Menu/Config 计划](../docs/subsystems/atom_neo_2026-11-20_menu_config_visual_unification_plan.md)
@@ -187,3 +187,13 @@ Home → Gateway → GatewayModal
 - `atom config gateway` 无 config 进入 Configure 并提示
 - Workspace 不持久化
 - 全量测试、PTY、typecheck、docs:check 通过
+
+---
+
+## 9. 实施结果（2026-11-26）
+
+- W1–W4 已实施；`WorkspaceGate`、`gateway-shortcut`、`workspace` 路由、Configure 的 Workspace 菜单项与旧覆盖层已删除。
+- Home / Configure 菜单页 / Gateway clients+actions 的 `W` 共用 MenuApp 的 Workspace Prompt；Configure 切换前确认，Gateway 切换后重挂载。
+- `atom config gateway` 无 config → Configure + `No config.json in <workspace>. Configure it first.`。
+- Workspace 仅当前进程有效；不新增持久化文件。
+- 测试：config-tui/tui-kit、全量 `bun test`、PTY 26、typecheck/typecheck:node/docs:check 均通过。

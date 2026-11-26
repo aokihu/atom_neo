@@ -10,10 +10,10 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 | Session | New/Continue Chat、History、Core Server |
 | History | 读取 Core `GET /api/sessions`；打开/删除 |
 | Core Server | Start / Stop（受控 shutdown）/ Attach |
-| Gateway shortcut | 先经过 WorkspaceGate，再进入现有 `GatewayModal` |
-| Configure | Workspace path / Providers & Models / Model Profiles / Decisions / Theme / Gateway / Save & Exit / Back（embedded `WizardApp`） |
+| Gateway | 直接进入现有 `GatewayModal`；clients/actions 中 `W` 修改 workspace |
+| Configure | Providers & Models / Model Profiles / Decisions / Theme / Gateway / Save & Exit / Back（embedded `WizardApp`）；菜单页 `W` 修改 workspace |
 | Backup | Export / Import 表单，复用 `bootstrap/backup` |
-| WorkspaceGate | Enter 继续 · C / Change workspace 进入路径编辑 · Esc 返回 |
+| Workspace Prompt | `W` 打开；路径相同关闭，不同则按页面规则切换；仅当前进程有效 |
 
 ## 组件
 
@@ -37,7 +37,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 
 ## 测试
 
-- `menu-app.test.tsx`：Home、workspace gate/C、扁平 Configure、embedded Wizard、Save & Exit、workspace 覆盖层、failure/Quit、100/64/40 顶栏。
+- `menu-app.test.tsx`：Home、Home/Configure/Gateway 的 W workspace、扁平 Configure、embedded Wizard、Save & Exit、切换确认/取消、failure/Quit、100/64/40 顶栏。
 - `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
 - `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。
 - `config-diff.test.ts`：白名单字段、env key-only、无变化空 diff、secret 不出现。

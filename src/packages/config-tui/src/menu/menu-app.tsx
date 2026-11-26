@@ -25,11 +25,14 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const [workspace, setWorkspace] = useState(sandbox);
   const [theme, setTheme] = useState(actions.theme);
   const [gatewayPort, setGatewayPort] = useState(actions.gatewayPort);
-  const [route, setRoute] = useState<MenuRoute>(() => routeFor(initialRoute, actions.hasConfig(sandbox)));
+  const initialHasConfig = actions.hasConfig(sandbox);
+  const [route, setRoute] = useState<MenuRoute>(() => routeFor(initialRoute, initialHasConfig));
   const [gateway, setGateway] = useState<"online" | "offline" | "unknown">("unknown");
   const [core, setCore] = useState<"online" | "offline" | "unknown">("unknown");
   const [error, setError] = useState(initialError ?? "");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(
+    initialRoute === "gateway" && !initialHasConfig ? `No config.json in ${sandbox}. Configure it first.` : "",
+  );
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspacePromptFrom>();
   const [workspaceError, setWorkspaceError] = useState("");

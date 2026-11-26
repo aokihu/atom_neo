@@ -318,12 +318,13 @@ Home `>=80` 列只用竖向卡片导航；顶部 MenuStatus 已提供 workspace/
 
 ```text
 ╭─ ATOM NEO · Configure ─────────────────── v1.25.0 ─╮
-│ General   Providers   Gateway   Appearance          │
+│ Providers   Profiles   Decisions   Theme            │
 │ ─────────                                           │
-│ ❯ Workspace path   │  CHANGE PREVIEW                │
-│   Theme            │  - theme: edex                 │
+│ ❯ Theme            │  CHANGE PREVIEW                │
+│   Gateway          │  - theme: edex                 │
 │   Save & Exit      │  + theme: tokyo-night          │
 │                    │  + gateway.port: 3000          │
+│ ↑/↓ move · Enter open · W workspace · Esc back      │
 ╰─────────────────────────────────────────────────────╯
 ```
 

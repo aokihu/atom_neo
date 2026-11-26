@@ -17,10 +17,9 @@ Session
    ├─ Start Server
    ├─ Stop Server
    └─ Attach Server
-Gateway（快捷入口）
-└─ Workspace 确认 → GatewayModal
-Configure
-├─ Workspace path（覆盖层编辑）
+Gateway
+└─ GatewayModal（W workspace）
+Configure（W workspace）
 ├─ Providers & Models
 ├─ Model Profiles
 ├─ Decisions
@@ -46,7 +45,7 @@ atom config gateway [--sandbox <path>]
 - `atom config`：一步打开统一的 Configure 设置页，与 `atom menu → Configure` 完全一致。
 - `atom config gateway`：
   - 目标 sandbox 存在 `config.json`：直接进入 Gateway 配置；
-  - 目标 sandbox 没有配置：无论是否显式 `--sandbox`，先进入 Configure → Workspace path，保存后进入 Gateway；
+  - 目标 sandbox 没有配置：进入 Configure，并显示 `No config.json in <workspace>. Configure it first.`；不打开 Workspace 输入；
   - 路由判定只做只读检查，不会因为打开菜单而创建 `config.json`。
 - `atom --config`、`atom --config --gateway` 已移除，必须被 CLI 拒绝。
 - 非 TTY 的 `atom menu` / `atom config` / `atom config gateway` 明确报错，且不写 `config.json`。
@@ -56,17 +55,17 @@ atom config gateway [--sandbox <path>]
 
 - MenuApp 维护单一 workspace；Session、History、Core Server、Gateway、Configure、Backup 全部使用它。
 - 顶栏第一行左侧 `ATOM NEO · <页面名>`、右侧 muted 版本号（`Modal.headerRight`，同一行右对齐）；breadcrumb 只显示标题未体现的父级上下文。
-- `breadcrumbFor` 对 Home/Session/History/Core Server/Gateway 快捷入口/Configure/Backup/Export/Import 返回 `undefined`，不渲染 breadcrumb 行，workspace 直接跟随标题行。
-- 仅 Gateway 真实配置、Workspace、Providers、Theme 显示多段父级 breadcrumb。GatewayModal / Workspace `MenuPrompt` 在 breadcrumb 下直接显示各自内容；只有 MenuScreen 页面显示 workspace + Gateway/Core 状态。
+- `breadcrumbFor` 对 Home/Session/History/Core Server/Configure/Backup/Export/Import 返回 `undefined`，不渲染 breadcrumb 行，workspace 直接跟随标题行。
+- GatewayModal 按入口显示 `Home / Gateway` 或 `Home / Configure / Gateway`；Providers/Theme 显示多段父级 breadcrumb。只有 MenuScreen 页面显示 workspace + Gateway/Core 状态。
 - 标题、breadcrumb、workspace 使用同一左缩进；宽度按 `@atom-neo/shared` 的 `stringWidth` 计算。标题先按可用宽度截断并保留完整版本号，breadcrumb 单行截断，workspace 在扣除 `workspace: ` 前缀后中部省略。64/40 列下标题+版本、breadcrumb、workspace、Gateway/Core 状态均保持单行。
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
 - 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
 - Home 是命令甲板：`>=80` 列由 Session/Gateway/Configure/Backup/Quit **竖向卡片列表**独占导航，卡片占满宽度并显示完整 label + detail；隐藏原生 Select 与右侧 preview。`>=100` 显示 `tiny` ASCIIFont，80–99 显示普通 `ATOM NEO` 标题。`<80` 列隐藏卡片，保留含 Quit 的原生 Select 列表。顶部 MenuStatus 是 workspace/Core/Gateway 的唯一状态来源，dashboard 不重复 chip；卡片支持 ↑/↓/Enter、hover 与鼠标点击，仍走原有 Home 路由，不新增路由。`MenuScreen.brandTitle` 在 Home `>=80` 时关闭，标题只显示 `Home`，避免与 dashboard 品牌重复；`<80` 保持 `ATOM NEO · Home`。品牌与第一张卡片之间保留 2 行留白；卡片之间保留 1 行空白。`>=32` 行终端使用两行卡片（label + detail），24/26 行使用单行 `label · detail` 紧凑卡片，并通过 Home 专用的 27 行 shell 容纳正常高度布局。
-- Configure 使用同一个 MenuScreen/预览逻辑，Workspace 编辑为覆盖层，不卸载 embedded WizardApp。确认切换 workspace 视为放弃未保存设置并从新 workspace 重新加载（WizardApp 重挂载）；取消则保持原 workspace 与 wizard state。路径未变化时直接关闭覆盖层。
+- Configure 使用同一个 MenuScreen/预览逻辑。`W` 打开共享 Workspace Prompt；路径变化先显示 `Switch workspace? Unsaved Configure changes will be discarded.`。Confirm 更新 workspace 并重挂载 WizardApp/加载新 workspace，Cancel 保留原 workspace 与 wizard state；路径未变化直接关闭 Prompt。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。
-- 修改 Workspace 会规范化绝对路径并更新后续页面使用的 sandbox；取消不写配置。
+- Workspace 仅当前进程有效：Home/Configure/Gateway 的 `W` 修改会规范化绝对路径并更新后续页面使用的 sandbox；不持久化，下次启动仍由 `--sandbox` / cwd 决定。取消不写配置。
 - theme / Gateway port 是 MenuApp state；Wizard 保存/取消、端口编辑或 workspace 切换后通过 `refreshSettings()` 重新读取并渲染。
 - Gateway 进程状态来自 supervisor/admin API；平台检查来自 Client `/diagnostics`。Check/Diagnostics 使用可滚动、可选择的 `<code>` 呈现完整事件流，不再截断 12 行。
 - Core Stop、Gateway start/stop/reload/register/install、Backup Export/Import 在等待期间显示 spinner + 状态文本；没有真实进度时不伪造百分比。长任务仍可继续用 Esc/方向键操作，不冻结界面。
@@ -77,16 +76,19 @@ atom config gateway [--sandbox <path>]
 ## 交互
 
 - `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。
-- `C` 在 Gateway WorkspaceGate 直接进入 Change workspace。
+- `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 Workspace Prompt。
+- Home `C` 复制 workspace；Gateway diagnostics/logs 与 diff 预览仍用 `C` 复制。
 - `Del` 在 History 删除选中 session：先弹 `MenuConfirm`，取消不得调用删除 API；active 或 attached session 在 UI 与 Core 双重拒绝。
 - `Ctrl+C`/`Ctrl+D` 退出；非 TTY 由 `startMenuApp` 明确报错，不静默降级。
 - 错误内联显示，不退出菜单；取消/返回不写 config、`.env` 或 history。
 - 当前项用原生 Select 的 `▶` 标记；超过视口时由 Select 自身滚动并显示滚动指示，选中项始终可见；列表空状态明确显示。
 
-## Gateway 快捷入口与真实入口
+## Gateway 入口
 
-- **快捷入口**：Home → Gateway → WorkspaceGate。Continue 才进入 `GatewayModal`；C 或 Change workspace 进入 Workspace path，保存后返回确认页；Esc 返回 Home。
-- **真实入口**：Configure → Gateway，直接使用当前已确认 workspace，不再经过 WorkspaceGate。
+- Home → Gateway 直接进入 `GatewayModal`，`Esc` 返回 Home。
+- Configure → Gateway 直接进入同一 `GatewayModal`，`Esc` 返回 Configure。
+- Gateway clients/actions 中按 `W` 打开 Workspace Prompt；路径变化后更新 workspace 并重挂载 `GatewayModal`，重新加载 clients/status。忙碌操作和表单视图不响应 `W`。
+- 已删除 `WorkspaceGate` / Change workspace / Gateway 内 Workspace 输入。
 - Configure 由 embedded WizardApp 承载；Providers/Profiles/Decisions/Gateway 保存或取消后回到同一 Configure。Theme 中移动仅更新 Preview，Enter 才应用为 Current 并停留 Theme；Esc 返回 Configure，Save & Exit 才写入 `config.json`。
 - Configure → Save & Exit 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 在未保存时走 Quit 确认。保存使用**预览时的 config.json 快照**；预览后对 config.json 的外部修改会被快照覆盖/丢弃，需要重新预览才能包含这些修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。
 - `GatewayModal` / `GatewayInstanceForm` 与 `atom gateway` CLI actions 复用，不复制表单。
@@ -117,7 +119,7 @@ atom config gateway [--sandbox <path>]
 ## 旧入口说明
 
 - plain menu bootstrap 文件（`menu`、`menu-flow`、`menu-history`）及交互测试已移除。
-- 不再维护 `~/.config/atom/menu_history.json` 作为菜单参数来源；新 MenuApp 的 workspace 由当前 sandbox、显式 `--sandbox` 或 Configure 页面决定。
+- 不再维护 `~/.config/atom/menu_history.json` 作为菜单参数来源；新 MenuApp 的初始 workspace 由当前 sandbox、显式 `--sandbox` 或 cwd 决定，运行期 `W` 修改不持久化。
 - `atom export` / `atom import` 直接命令保留；MenuApp Backup 复用同一底层实现。
 
 ## 验证
