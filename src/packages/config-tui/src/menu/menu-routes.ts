@@ -3,10 +3,8 @@ export type MenuRoute =
   | { name: "session" }
   | { name: "history" }
   | { name: "core-server" }
-  | { name: "gateway-shortcut" }
-  | { name: "gateway-real"; back: "gateway-shortcut" | "configure" }
+  | { name: "gateway-real"; back: "home" | "configure" }
   | { name: "configure" }
-  | { name: "workspace"; after: "configure" | "gateway-shortcut" | "gateway-real" }
   | { name: "backup" }
   | { name: "backup-export" }
   | { name: "backup-import" };
@@ -17,10 +15,8 @@ export function pageTitleFor(route: MenuRoute): string {
     case "session": return "Session";
     case "history": return "Session / History";
     case "core-server": return "Session / Core Server";
-    case "gateway-shortcut":
     case "gateway-real": return "Gateway";
     case "configure": return "Configure";
-    case "workspace": return "Workspace";
     case "backup": return "Backup";
     case "backup-export": return "Backup Export";
     case "backup-import": return "Backup Import";
@@ -32,7 +28,7 @@ export function routeFor(initial: "home" | "configure" | "gateway", hasConfig: b
   if (initial === "gateway") {
     return hasConfig
       ? { name: "gateway-real", back: "configure" }
-      : { name: "workspace", after: "gateway-real" };
+      : { name: "configure" };
   }
   return { name: "home" };
 }
@@ -48,18 +44,12 @@ export function breadcrumbFor(route: MenuRoute): string | undefined {
     case "session":
     case "history":
     case "core-server":
-    case "gateway-shortcut":
     case "configure":
     case "backup":
     case "backup-export":
     case "backup-import":
       return undefined;
     case "gateway-real":
-      return route.back === "gateway-shortcut" ? "Home / Gateway / Configuration"
-        : "Home / Configure / Gateway";
-    case "workspace":
-      return route.after === "gateway-shortcut" ? "Home / Gateway / Workspace"
-        : route.after === "gateway-real" ? "Gateway / Workspace"
-          : "Home / Configure / Workspace";
+      return route.back === "home" ? "Home / Gateway" : "Home / Configure / Gateway";
   }
 }

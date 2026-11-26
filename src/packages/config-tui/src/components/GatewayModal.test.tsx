@@ -62,7 +62,9 @@ function startServer(handler: (request: Request) => Response | Promise<Response>
   return server;
 }
 
-async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActions) {
+async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActions, options: {
+  onWorkspaceRequested?: () => void;
+} = {}) {
   const reactEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   reactEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
   const setup = await createTestRenderer({ width: 110, height: 40 });
@@ -76,6 +78,7 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
         sandbox={sandbox}
         port={3100}
         gatewayActions={gatewayActions}
+        onWorkspaceRequested={options.onWorkspaceRequested}
         onSubmit={(port) => submitted.push(port)}
         onBack={() => { backs += 1; }}
       />
@@ -253,6 +256,40 @@ test("diagnostics render the full event stream in a scrollable code view", async
   await modal.press("END");
   await modal.settle();
   expect(modal.frame()).toContain("event-19");
+});
+
+test("W fires from clients but not while an action is busy or inside a form", async () => {
+  const { dir } = makeSandbox();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const server = startServer(async (request) => {
+    if (request.method === "POST") {
+      await pending;
+      return Response.json({ results: [{ id: "alpha", ok: true }], clients: [status()] });
+    }
+    return Response.json({ clients: [status()] });
+  });
+  writeRuntime(dir, server.url.toString());
+  let requested = 0;
+  const modal = await mountModal(dir, undefined, { onWorkspaceRequested: () => { requested += 1; } });
+
+  await modal.press("w");
+  expect(requested).toBe(1);
+
+  await modal.press("RETURN", "RETURN");
+  await modal.settle();
+  expect(modal.frame()).toContain("start alpha");
+  await modal.press("w");
+  expect(requested).toBe(1);
+
+  await act(async () => { release(); });
+  await modal.settle();
+
+  await modal.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await modal.settle();
+  expect(modal.frame()).toContain("GATEWAY PORT");
+  await modal.press("w");
+  expect(requested).toBe(1);
 });
 
 test("diagnostics screen redacts token, URL userinfo and query secrets", async () => {

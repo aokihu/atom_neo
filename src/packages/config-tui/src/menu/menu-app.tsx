@@ -8,7 +8,6 @@ import { SessionView } from "./session-view";
 import { HistoryView } from "./history-view";
 import { CoreServerView } from "./core-server-view";
 import { BackupExportView, BackupImportView, BackupView } from "./backup-view";
-import { WorkspaceGate } from "./workspace-gate";
 import { breadcrumbFor, pageTitleFor, routeFor } from "./menu-routes";
 import type { MenuRoute } from "./menu-routes";
 import type { MenuActions, MenuInitialRoute, MenuLaunch } from "./menu-types";
@@ -101,15 +100,10 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     setError("");
     setNotice("");
     if (route.name === "gateway-real") {
-      setRoute(route.back === "gateway-shortcut" ? { name: "gateway-shortcut" } : { name: "configure" });
+      setRoute(route.back === "home" ? { name: "home" } : { name: "configure" });
       return;
     }
-    if (route.name === "gateway-shortcut") return setRoute({ name: "home" });
     if (route.name === "configure") return setRoute({ name: "home" });
-    if (route.name === "workspace") {
-      if (route.after === "gateway-real") return setRoute({ name: "configure" });
-      return setRoute(route.after === "gateway-shortcut" ? { name: "gateway-shortcut" } : { name: "configure" });
-    }
     if (route.name === "session") return setRoute({ name: "home" });
     if (route.name === "history" || route.name === "core-server") return setRoute({ name: "session" });
     if (route.name === "backup") return setRoute({ name: "home" });
@@ -138,7 +132,7 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
           onWorkspace={() => requestWorkspace("home")}
           onSelect={(key) => {
             if (key === "session") go({ name: "session" });
-            else if (key === "gateway") go({ name: "gateway-shortcut" });
+            else if (key === "gateway") go({ name: "gateway-real", back: "home" });
             else if (key === "configure") go({ name: "configure" });
             else if (key === "backup") go({ name: "backup" });
             else setQuitConfirm(true);
@@ -180,25 +174,15 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
           onBack={back}
           onRefreshStatus={() => { void refreshStatuses(); }}
         />
-      ) : route.name === "gateway-shortcut" ? (
-        <WorkspaceGate
-          workspace={workspace}
-          gateway={gateway}
-          core={core}
-          error={error || actions.validateWorkspace(workspace)}
-          onContinue={() => {
-            const problem = actions.validateWorkspace(workspace);
-            if (problem) setError(problem);
-            else go({ name: "gateway-real", back: "gateway-shortcut" });
-          }}
-          onChange={() => go({ name: "workspace", after: "gateway-shortcut" })}
-          onBack={back}
-        />
       ) : route.name === "gateway-real" ? (
         <GatewayModal
+          key={workspace}
           sandbox={workspace}
           port={gatewayPort}
           gatewayActions={actions.gateway}
+          externalNotice={notice}
+          suspended={Boolean(workspacePrompt)}
+          onWorkspaceRequested={() => requestWorkspace("gateway")}
           onSubmit={(port) => {
             actions.setGatewayPort(port);
             setGatewayPort(port);
@@ -238,31 +222,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
             }}
           />
         </>
-      ) : route.name === "workspace" ? (
-        <MenuPrompt
-          title="Workspace"
-          label="Workspace path"
-          value={workspace}
-          placeholder={workspace}
-          error={error}
-          onSubmit={(value) => {
-            const problem = actions.validateWorkspace(value);
-            if (problem) {
-              setError(problem);
-              return;
-            }
-            const normalized = actions.setWorkspace(value);
-            const settings = actions.refreshSettings();
-            setWorkspace(normalized);
-            setTheme(settings.theme);
-            setGatewayPort(settings.gatewayPort);
-            if (route.after === "gateway-real") go({ name: "gateway-real", back: "configure" });
-            else if (route.after === "gateway-shortcut") go({ name: "gateway-shortcut" });
-            else go({ name: "configure" });
-          }}
-          onCancel={back}
-          hint="Enter save · Esc back"
-        />
       ) : route.name === "backup" ? (
         <BackupView
           {...statusProps}

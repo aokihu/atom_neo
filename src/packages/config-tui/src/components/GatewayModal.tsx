@@ -76,13 +76,16 @@ function actionItems(client: GatewayInstanceStatus): Item[] {
   return ACTION_ITEMS.filter(item => item.key !== "pack" || client.source.type === "directory");
 }
 
-export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadcrumbOverride, onSubmit, onBack }: {
+export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadcrumbOverride, externalNotice, suspended = false, onSubmit, onBack, onWorkspaceRequested }: {
   sandbox: string;
   port: number;
   gatewayActions?: GatewayInstanceActions;
   breadcrumb?: string;
+  externalNotice?: string;
+  suspended?: boolean;
   onSubmit: (port: number) => void;
   onBack: () => void;
+  onWorkspaceRequested?: () => void;
 }) {
   const { colors, syntaxStyle } = useTheme();
   const { version, breadcrumb: contextBreadcrumb } = useMenuChrome();
@@ -121,8 +124,12 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   };
 
   useKeyboard((event) => {
-    if (view !== "check" && view !== "logs") return;
-    if (event.ctrl || event.meta || event.name !== "c") return;
+    if (suspended || event.ctrl || event.meta || event.shift) return;
+    if (onWorkspaceRequested && !busy && (view === "clients" || view === "actions") && event.name === "w") {
+      onWorkspaceRequested();
+      return;
+    }
+    if (view !== "check" && view !== "logs" || event.name !== "c") return;
     const text = redactDiagnosticText(diagnosticsText(view));
     setNotice(terminal.copy(text) ? "Copied diagnostics" : "Clipboard unavailable");
   });
@@ -375,8 +382,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
         headerRight={versionRight}
         titleTruncate
         width={80}
+        interactive={!suspended}
         onClose={() => open("clients")}
-        hint="↑/↓ select · Enter choose · Esc back"
+        hint="↑/↓ select · Enter choose · W workspace · Esc back"
       >
         <box flexDirection="column">
           <text fg={colors.text.muted}>{sourceLabel(active)}</text>
@@ -408,11 +416,14 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
               }}
               height={Math.min(10, Math.max(1, items.length))}
               width="100%"
+              focused={!suspended}
               showDescription={false}
             />
           </box>
           {error ? <text fg={colors.status.error}>{error}</text> : null}
-          {notice ? <text fg={colors.status.success ?? colors.text.muted}>{notice}</text> : null}
+          {notice || externalNotice
+            ? <text fg={colors.status.success ?? colors.text.muted}>{notice || externalNotice}</text>
+            : null}
         </box>
       </Modal>
     );
@@ -443,8 +454,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       titleTruncate
       width={96}
       height={22}
+      interactive={!suspended}
       onClose={onBack}
-      hint="↑/↓ select · Enter open · Esc back"
+      hint="↑/↓ select · Enter open · W workspace · Esc back"
     >
       <box flexDirection="column">
         {clients === undefined ? <text fg={colors.text.muted}>Loading…</text> : null}
@@ -474,10 +486,13 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
           }}
           height={Math.min(10, Math.max(1, items.length))}
           width="100%"
+          focused={!suspended}
           showDescription={false}
         />
         {error ? <text fg={colors.status.error}>{error}</text> : null}
-        {notice ? <text fg={colors.text.muted}>{notice}</text> : null}
+        {notice || externalNotice
+          ? <text fg={colors.text.muted}>{notice || externalNotice}</text>
+          : null}
       </box>
     </Modal>
   );

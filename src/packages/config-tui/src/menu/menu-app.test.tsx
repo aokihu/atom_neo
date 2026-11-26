@@ -203,16 +203,13 @@ test("Home W shows an invalid workspace inline", async () => {
 test("breadcrumbFor only returns parent context not represented by the title", () => {
   for (const route of [
     { name: "home" }, { name: "session" }, { name: "history" }, { name: "core-server" },
-    { name: "gateway-shortcut" }, { name: "configure" }, { name: "backup" },
+    { name: "configure" }, { name: "backup" },
     { name: "backup-export" }, { name: "backup-import" },
   ] as const) {
     expect(breadcrumbFor(route)).toBeUndefined();
   }
   expect(breadcrumbFor({ name: "gateway-real", back: "configure" })).toBe("Home / Configure / Gateway");
-  expect(breadcrumbFor({ name: "gateway-real", back: "gateway-shortcut" })).toBe("Home / Gateway / Configuration");
-  expect(breadcrumbFor({ name: "workspace", after: "configure" })).toBe("Home / Configure / Workspace");
-  expect(breadcrumbFor({ name: "workspace", after: "gateway-shortcut" })).toBe("Home / Gateway / Workspace");
-  expect(breadcrumbFor({ name: "workspace", after: "gateway-real" })).toBe("Gateway / Workspace");
+  expect(breadcrumbFor({ name: "gateway-real", back: "home" })).toBe("Home / Gateway");
   expect(pageTitleFor({ name: "history" })).toBe("Session / History");
   expect(pageTitleFor({ name: "core-server" })).toBe("Session / Core Server");
 });
@@ -263,26 +260,32 @@ test("title-owned pages render no breadcrumb", async () => {
   assertTitleOwnsContext(configure.frame(), "ATOM NEO · Configure", "Home / Configure");
 });
 
-test("gateway shortcut goes through workspace confirmation", async () => {
+test("Home Gateway opens GatewayModal directly", async () => {
   const app = await mount();
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("Gateway configuration uses this workspace.");
-  expect(app.frame()).toContain("Continue to Gateway");
-  const lines = contentLines(app.frame());
-  const title = lines.findIndex(line => line.includes("ATOM NEO · Gateway"));
-  expect(lines[title + 1]?.startsWith("workspace:")).toBe(true);
-  expect(lines.some(line => line.includes("Home / Gateway"))).toBe(false);
+  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Home / Gateway");
+  expect(app.frame()).not.toContain("Continue to Gateway");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("▄▀█");
   expect(app.frame()).not.toContain("ATOM NEO · Home");
 });
 
-test("top-level Gateway change-workspace shows the parent breadcrumb", async () => {
-  const app = await mount();
+test("Gateway W switches workspace and stays in clients", async () => {
+  const { a, b } = workspaceSandboxes("edex", "nord");
+  const app = await mount({ sandbox: a, actions: workspaceActions(a, b, "edex", "nord") });
   await app.press("ARROW_DOWN", "RETURN");
-  await app.press("ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("GATEWAY CLIENTS");
+
+  await app.press("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
-  expect(app.frame()).toContain("Home / Gateway / Workspace");
+  await app.press(...clearInputKeys(a));
+  await app.type(b);
+  await app.press("RETURN");
+
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Workspace changed");
 });
 
 test("gateway-real renders Home / Configure / Gateway", async () => {
@@ -322,17 +325,9 @@ test("atom config opens Configure and atom config gateway requests workspace whe
     initialRoute: "gateway",
     actions: actions({ hasConfig: () => false }),
   });
-  expect(unconfigured.frame()).toContain("ATOM NEO · Workspace");
-  expect(unconfigured.frame()).toContain("Gateway / Workspace");
-  expect(unconfigured.frame()).toContain("Workspace path");
-});
-
-test("gateway shortcut Continue reaches the shared GatewayModal", async () => {
-  const app = await mount();
-  await app.press("ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
-  expect(app.frame()).toContain("Home / Gateway / Configuration");
+  expect(unconfigured.frame()).toContain("ATOM NEO · Configure");
+  expect(unconfigured.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(unconfigured.frame()).not.toContain("Workspace path");
 });
 
 test("atom config opens the flat Configure menu without Advanced", async () => {
@@ -609,7 +604,7 @@ test.each([24, 26])("Home compact cards fit %i rows with gaps and keep the hint"
 test("Home cards support Up/Down/Enter without the native list", async () => {
   const app = await mount({ width: 100 });
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("Continue to Gateway configur");
+  expect(app.frame()).toContain("GATEWAY CLIENTS");
 });
 
 test("Home cards support mouse hover and click", async () => {
@@ -620,7 +615,7 @@ test("Home cards support mouse hover and click", async () => {
   const gatewayX = lines[gatewayRow]!.indexOf("Gateway");
   await app.moveMouse(gatewayX + 1, gatewayRow);
   await app.press("RETURN");
-  expect(app.frame()).toContain("Continue to Gateway configur");
+  expect(app.frame()).toContain("GATEWAY CLIENTS");
 
   await app.press("ESCAPE");
   const homeLines = app.frame().split("\n");
@@ -786,13 +781,6 @@ test("40-column header truncates a long title but keeps the version intact", asy
 test("failed launch feedback is shown on the home screen", async () => {
   const app = await mount({ initialError: "Launch failed: EADDRINUSE" });
   expect(app.frame()).toContain("Launch failed: EADDRINUSE");
-});
-
-test("gateway shortcut supports the C change-workspace hint", async () => {
-  const app = await mount();
-  await app.press("ARROW_DOWN", "RETURN");
-  await app.press("c");
-  expect(app.frame()).toContain("ATOM NEO · Workspace");
 });
 
 test("gateway port edit refreshes the Configure summary", async () => {

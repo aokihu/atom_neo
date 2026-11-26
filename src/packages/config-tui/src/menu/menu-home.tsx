@@ -7,8 +7,8 @@ import { HomeDashboard } from "./home-dashboard";
 
 const ITEMS: MenuItem[] = [
   { key: "session", label: "Session", detail: "Chat and Core server" },
-  { key: "gateway", label: "Gateway", detail: "Workspace-confirmed shortcut" },
-  { key: "configure", label: "Configure", detail: "Workspace, providers, theme and Gateway" },
+  { key: "gateway", label: "Gateway", detail: "Clients, diagnostics and reload" },
+  { key: "configure", label: "Configure", detail: "Providers, theme and Gateway" },
   { key: "backup", label: "Backup", detail: "Export or import sandbox config" },
   { key: "quit", label: "Quit", detail: "Close Atom Neo" },
 ];
