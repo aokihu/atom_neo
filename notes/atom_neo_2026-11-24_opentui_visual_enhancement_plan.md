@@ -163,9 +163,9 @@ Core-only / 需额外接入：
 - `ASCIIFont` 使用 `tiny`：
   - `>= 100` 列显示
   - `80–99` 列改为普通 `ATOM NEO` 标题
-- **最终交互**：`>=80` 列由 **竖向 QuickCards** 独占导航（每卡占满宽度，label + detail 各一行，隐藏 Select 与右侧 preview）；顶部 MenuStatus 已显示 workspace/Core/Gateway，因此不再重复 chip。`<80` 列隐藏 QuickCards，保留含 Quit 的原生 Select 列表。
+- **最终交互**：`>=80` 列由 **竖向 QuickCards** 独占导航（每卡占满宽度；正常高度 label + detail 两行，24/26 行终端退化为单行 `label · detail`）；卡片之间 1 行空白，隐藏 Select 与右侧 preview。顶部 MenuStatus 已显示 workspace/Core/Gateway，因此不再重复 chip。`<80` 列隐藏 QuickCards，保留含 Quit 的原生 Select 列表。
 - 快捷卡片仅支持 ↑/↓/Enter，hover 选中、mouse click 激活；不使用左右方向键网格。
-- 品牌（ASCII 或文本）与第一张卡片之间保留 2 行垂直留白；卡片之间保持紧凑，24/26 行 shell 不溢出。
+- 品牌（ASCII 或文本）与第一张卡片之间保留 2 行垂直留白；卡片之间 1 行空白。正常高度使用两行卡片并通过 Home 专用 27 行 shell 容纳；24/26 行使用单行 `label · detail` 紧凑卡片，不溢出。
 
 ### 验收
 

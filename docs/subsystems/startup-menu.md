@@ -62,7 +62,7 @@ atom config gateway [--sandbox <path>]
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
 - 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
-- Home 是命令甲板：`>=80` 列由 Session/Gateway/Configure/Backup/Quit **竖向卡片列表**独占导航，卡片占满宽度并显示完整 label + detail；隐藏原生 Select 与右侧 preview。`>=100` 显示 `tiny` ASCIIFont，80–99 显示普通 `ATOM NEO` 标题。`<80` 列隐藏卡片，保留含 Quit 的原生 Select 列表。顶部 MenuStatus 是 workspace/Core/Gateway 的唯一状态来源，dashboard 不重复 chip；卡片支持 ↑/↓/Enter、hover 与鼠标点击，仍走原有 Home 路由，不新增路由。`MenuScreen.brandTitle` 在 Home `>=80` 时关闭，标题只显示 `Home`，避免与 dashboard 品牌重复；`<80` 保持 `ATOM NEO · Home`。品牌与第一张卡片之间保留 2 行留白，卡片之间保持紧凑。
+- Home 是命令甲板：`>=80` 列由 Session/Gateway/Configure/Backup/Quit **竖向卡片列表**独占导航，卡片占满宽度并显示完整 label + detail；隐藏原生 Select 与右侧 preview。`>=100` 显示 `tiny` ASCIIFont，80–99 显示普通 `ATOM NEO` 标题。`<80` 列隐藏卡片，保留含 Quit 的原生 Select 列表。顶部 MenuStatus 是 workspace/Core/Gateway 的唯一状态来源，dashboard 不重复 chip；卡片支持 ↑/↓/Enter、hover 与鼠标点击，仍走原有 Home 路由，不新增路由。`MenuScreen.brandTitle` 在 Home `>=80` 时关闭，标题只显示 `Home`，避免与 dashboard 品牌重复；`<80` 保持 `ATOM NEO · Home`。品牌与第一张卡片之间保留 2 行留白；卡片之间保留 1 行空白。`>=32` 行终端使用两行卡片（label + detail），24/26 行使用单行 `label · detail` 紧凑卡片，并通过 Home 专用的 27 行 shell 容纳正常高度布局。
 - Configure 使用同一个 MenuScreen/预览逻辑，Workspace 编辑为覆盖层，不卸载 embedded WizardApp。确认切换 workspace 视为放弃未保存设置并从新 workspace 重新加载（WizardApp 重挂载）；取消则保持原 workspace 与 wizard state。路径未变化时直接关闭覆盖层。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。

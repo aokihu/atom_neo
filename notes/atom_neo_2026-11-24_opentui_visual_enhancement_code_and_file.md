@@ -186,9 +186,10 @@ export function MenuScroll({ children, height, sticky = false }: {
 ### 4.1 `home-dashboard.tsx`
 
 ```tsx
-export function HomeDashboard({ items, width }: {
+export function HomeDashboard({ items, width, height }: {
   items: MenuItem[];
   width: number;
+  height: number;
 }) {
   return (
     <box flexDirection="column" flexShrink={0}>
@@ -207,12 +208,12 @@ export function HomeDashboard({ items, width }: {
 }
 ```
 
-`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。卡片纵向排列、占满宽度，label 与 detail 各占一行；品牌与第一张卡片之间保留 2 行留白。顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
+`MenuScreen` 的 `brandTitle` 默认为 `true`；Home 在 `>=80` 列传 `brandTitle={false}` 并隐藏 Select/preview，使 dashboard 品牌成为唯一品牌。卡片纵向排列、占满宽度，卡片之间 1 行空白；`height >= 32` 使用 label + detail 两行卡片，24/26 行使用单行 `label · detail`。品牌与第一张卡片之间保留 2 行留白。Home 正常高度传入 `panelHeight={27}`，24/26 行沿用紧凑 shell。顶部 MenuStatus 已显示 workspace/Core/Gateway，不再放重复状态 chip。
 
 规则（最终实现）：
 
 - ASCIIFont 只在 `width >= 100` 显示；80–99 显示普通 `ATOM NEO`
-- `>=80` QuickCards **竖向独占导航**（Session / Gateway / Configure / Backup / Quit），每卡占满宽度并保留 label + detail；隐藏 Select 与 preview
+- `>=80` QuickCards **竖向独占导航**（Session / Gateway / Configure / Backup / Quit），卡片之间 1 行空白；正常高度 label + detail 两行，24/26 行单行紧凑；隐藏 Select 与 preview
 - `<80` 隐藏 QuickCards，保留原生 Select（含 Quit）
 - 顶部 MenuStatus 已显示 workspace/Core/Gateway，dashboard 不再重复状态 chip
 - 快捷卡片支持 ↑/↓/Enter、hover 选中、mouse click 激活

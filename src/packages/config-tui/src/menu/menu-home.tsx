@@ -22,9 +22,10 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
   error?: string;
 }) {
   const [notice, setNotice] = useState("");
-  const { width } = useTerminalDimensions();
+  const { width, height } = useTerminalDimensions();
   const terminal = useTerminalIntegration();
   const cardsPrimary = width >= 80;
+  const compactCards = height < 32;
 
   useKeyboard((event) => {
     if (event.ctrl || event.meta || event.name !== "c") return;
@@ -41,13 +42,14 @@ export function MenuHome({ workspace, gateway, core, onSelect, onBack, error }: 
       renderList={!cardsPrimary}
       showPreview={!cardsPrimary}
       brandTitle={!cardsPrimary}
+      panelHeight={cardsPrimary && !compactCards ? 27 : undefined}
       onSelect={onSelect}
       onBack={onBack}
       hint="↑/↓ move · Enter open · C copy workspace · Esc quit"
       error={error}
       notice={notice}
     >
-      {cardsPrimary ? <HomeDashboard items={ITEMS} width={width} /> : null}
+      {cardsPrimary ? <HomeDashboard items={ITEMS} width={width} height={height} /> : null}
     </MenuScreen>
   );
 }

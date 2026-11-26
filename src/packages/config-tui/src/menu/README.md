@@ -22,7 +22,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 - `menu-frame.tsx`：统一 Modal/状态栏/列表/预览；不再维护手写 10 行窗口。`Spinner` 用于 Core stop、Gateway action、Backup export/import 等无真实百分比的等待。
 - Gateway diagnostics/logs 使用可滚动、可选择的 `<code>`；ProjectModal 使用 `<markdown>` 预览 AGENTS.md 段落。
 - 终端集成：MenuApp 设置 `ATOM NEO · <page> · <workspace>` 标题与 program status；长任务发 best-effort notification；Home/History/diagnostics/diff 支持 `C` 复制，能力缺失时静默降级。
-- `home-dashboard.tsx`：Home 品牌字与 Session/Gateway/Configure/Backup/Quit **竖向卡片**（label + detail）；`>=80` 列卡片独占导航（↑/↓/Enter、hover、click），`<80` 列回到原生 Select。顶部 MenuStatus 是唯一状态来源，dashboard 不重复 chip。
+- `home-dashboard.tsx`：Home 品牌字与 Session/Gateway/Configure/Backup/Quit **竖向卡片**；卡片之间 1 行空白，正常高度 label + detail 两行，24/26 行单行紧凑。`>=80` 列卡片独占导航（↑/↓/Enter、hover、click），`<80` 列回到原生 Select。顶部 MenuStatus 是唯一状态来源，dashboard 不重复 chip。
 - `config-diff.ts`：白名单 config/`.env` key unified diff；baseUrl 脱敏，诊断复制使用 `redactDiagnosticText`。`menu-diff.tsx` 是 Save & Exit 与 Backup Import 共用的确认预览。Save 使用预览快照；Import 使用 `previewId` 并在 apply 前复核归档/目标。
 - `menu-commit` 相关的纯合并逻辑位于 `wizard/wizard-commit.ts` 的 `buildConfigUpdate`，预览与实际写入共用同一规则。
 

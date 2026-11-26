@@ -155,7 +155,7 @@ export function MenuStatus({ workspace, gateway, core, breadcrumb }: {
 }
 
 /** Shared OpenTUI menu surface: frame, status header, list and keyboard navigation. */
-export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, brandTitle = true, children }: {
+export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, brandTitle = true, panelHeight, children }: {
   title: string;
   workspace: string;
   gateway: "online" | "offline" | "unknown";
@@ -179,6 +179,8 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   showPreview?: boolean;
   /** Prefix the window title with ATOM NEO; disable when the page owns the brand. */
   brandTitle?: boolean;
+  /** Optional taller shell for pages whose cards need extra vertical room. */
+  panelHeight?: number;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -186,7 +188,7 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   const { width, height: screenHeight } = useTerminalDimensions();
   // Keep the 24-row shell; only shrink below 26 rows. If the Modal's default
   // 1/3 anchor would push the shell off-screen, pin it to the top instead.
-  const menuHeight = Math.min(24, Math.max(16, screenHeight - 2));
+  const menuHeight = panelHeight ?? Math.min(24, Math.max(16, screenHeight - 2));
   const menuPlacement = screenHeight - Math.floor(screenHeight / 3) < menuHeight ? "top" : "center";
   const contentWidth = menuContentWidth(width);
   const versionText = version ? `v${version}` : "";

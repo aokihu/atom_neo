@@ -404,8 +404,15 @@ function contentLines(frame: string): string[] {
 function cardRow(frame: string, label: string): number {
   return frame.split("\n").findIndex(line => {
     const clean = line.replace(/[│]/g, "").trim();
-    return clean === label || clean === `▸ ${label}`;
+    return clean === label
+      || clean === `▸ ${label}`
+      || clean.startsWith(`${label} ·`)
+      || clean.startsWith(`▸ ${label} ·`);
   });
+}
+
+function cardContentRow(frame: string, label: string, detail: string): boolean {
+  return frame.split("\n")[cardRow(frame, label)]?.includes(detail) ?? false;
 }
 
 function blankRowsBeforeCard(frame: string, label: string): number {
@@ -415,6 +422,17 @@ function blankRowsBeforeCard(frame: string, label: string): number {
   while (index >= 0 && lines[index]!.replace(/[│]/g, "").trim() === "") {
     blanks++;
     index--;
+  }
+  return blanks;
+}
+
+function blankRowsBetweenCards(frame: string, upper: string, lower: string): number {
+  const lines = frame.split("\n");
+  const start = cardRow(frame, upper);
+  const end = cardRow(frame, lower);
+  let blanks = 0;
+  for (let index = start + 1; index < end; index++) {
+    if (lines[index]!.replace(/[│]/g, "").trim() === "") blanks++;
   }
   return blanks;
 }
@@ -474,8 +492,12 @@ test("Home dashboard uses brand and cards without duplicate list or chips at 100
   expect(frame).not.toContain("ws atom-menu");
 });
 
-test.each([100, 80])("Home cards stack vertically at %i columns with full detail", async (width) => {
-  const app = await mount({ width });
+test.each([
+  { width: 100, height: 32 },
+  { width: 80, height: 32 },
+  { width: 100, height: 40 },
+])("Home cards stack vertically with gaps at $width×$height", async ({ width, height }) => {
+  const app = await mount({ width, height });
   const frame = app.frame();
   const labels = ["Session", "Gateway", "Configure", "Backup", "Quit"];
   const details = ["Chat · History", "Clients · Port", "Providers · Theme", "Export · Import", "Close Atom Neo"];
@@ -489,6 +511,9 @@ test.each([100, 80])("Home cards stack vertically at %i columns with full detail
   for (let index = 0; index < details.length; index++) {
     expect(lines[rows[index]! + 1]).toContain(details[index]!);
   }
+  for (let index = 1; index < labels.length; index++) {
+    expect(blankRowsBetweenCards(frame, labels[index - 1]!, labels[index]!)).toBeGreaterThanOrEqual(1);
+  }
 });
 
 test.each([100, 80])("Home brand has breathing room before the first card at %i columns", async (width) => {
@@ -501,11 +526,22 @@ test.each([100, 80])("Home brand has breathing room before the first card at %i 
   expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
 });
 
-test.each([24, 26])("Home vertical cards fit %i rows and keep the hint", async (height) => {
+test.each([24, 26])("Home compact cards fit %i rows with gaps and keep the hint", async (height) => {
   const app = await mount({ width: 100, height });
   const frame = app.frame();
-  for (const label of ["Session", "Gateway", "Configure", "Backup", "Quit"]) {
-    expect(cardRow(frame, label)).toBeGreaterThanOrEqual(0);
+  const cards = [
+    ["Session", "Chat · History"],
+    ["Gateway", "Clients · Port"],
+    ["Configure", "Providers · Theme"],
+    ["Backup", "Export · Import"],
+    ["Quit", "Close Atom Neo"],
+  ];
+  for (const [label, detail] of cards) {
+    expect(cardRow(frame, label!)).toBeGreaterThanOrEqual(0);
+    expect(cardContentRow(frame, label!, detail!)).toBe(true);
+  }
+  for (let index = 1; index < cards.length; index++) {
+    expect(blankRowsBetweenCards(frame, cards[index - 1]![0]!, cards[index]![0]!)).toBeGreaterThanOrEqual(1);
   }
   expect(frame).toContain("↑/↓ move · Enter open · C copy workspace · Esc quit");
   expect(frame).toContain("└");
