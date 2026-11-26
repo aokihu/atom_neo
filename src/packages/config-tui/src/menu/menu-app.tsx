@@ -3,7 +3,8 @@ import { ThemeProvider, useTerminalIntegration } from "@atom-neo/tui-kit";
 import { GatewayModal } from "../components/GatewayModal";
 import { WizardApp } from "../components/WizardApp";
 import { MenuHome } from "./menu-home";
-import { MenuChromeProvider, MenuConfirm, MenuPrompt } from "./menu-frame";
+import { MenuChromeProvider, MenuConfirm } from "./menu-frame";
+import { WorkspacePicker } from "./workspace-picker";
 import { SessionView } from "./session-view";
 import { HistoryView } from "./history-view";
 import { CoreServerView } from "./core-server-view";
@@ -35,7 +36,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   );
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspacePromptFrom>();
-  const [workspaceError, setWorkspaceError] = useState("");
   const [pendingWorkspace, setPendingWorkspace] = useState<string>();
   const terminal = useTerminalIntegration();
 
@@ -68,7 +68,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   }, [workspace, route.name]);
 
   const requestWorkspace = (from: WorkspacePromptFrom) => {
-    setWorkspaceError("");
     setWorkspacePrompt(from);
   };
 
@@ -79,7 +78,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     setTheme(settings.theme);
     setGatewayPort(settings.gatewayPort);
     setWorkspacePrompt(undefined);
-    setWorkspaceError("");
     setPendingWorkspace(undefined);
     setError("");
     setNotice("Workspace changed");
@@ -89,7 +87,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     setError("");
     setNotice("");
     setWorkspacePrompt(undefined);
-    setWorkspaceError("");
     setPendingWorkspace(undefined);
     setRoute(next);
   };
@@ -259,37 +256,22 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
         />
       ) : null}
       {workspacePrompt ? (
-        <MenuPrompt
-          title="Workspace"
-          label="Workspace path"
-          value={workspace}
-          placeholder={workspace}
-          error={workspaceError}
-          onSubmit={(value) => {
-            const problem = actions.validateWorkspace(value);
-            if (problem) {
-              setWorkspaceError(problem);
-              return;
-            }
-            const target = actions.normalizeWorkspace(value);
+        <WorkspacePicker
+          current={workspace}
+          validateWorkspace={actions.validateWorkspace}
+          onSubmit={(target) => {
             if (target === workspace) {
               setWorkspacePrompt(undefined);
-              setWorkspaceError("");
               return;
             }
             if (workspacePrompt === "configure") {
               setWorkspacePrompt(undefined);
-              setWorkspaceError("");
               setPendingWorkspace(target);
               return;
             }
             applyWorkspace(target);
           }}
-          onCancel={() => {
-            setWorkspacePrompt(undefined);
-            setWorkspaceError("");
-          }}
-          hint="Enter save · Esc cancel"
+          onCancel={() => setWorkspacePrompt(undefined)}
         />
       ) : null}
       {pendingWorkspace ? (

@@ -190,27 +190,18 @@ Home → Gateway → GatewayModal
 
 ---
 
-## 9. 实施结果（2026-11-26）
-
-- W1–W4 已实施；`WorkspaceGate`、`gateway-shortcut`、`workspace` 路由、Configure 的 Workspace 菜单项与旧覆盖层已删除。
-- Home / Configure 菜单页 / Gateway clients+actions 的 `W` 共用 MenuApp 的 Workspace Prompt；Configure 切换前确认，Gateway 切换后重挂载。
-- `atom config gateway` 无 config → Configure + `No config.json in <workspace>. Configure it first.`。
-- Workspace 仅当前进程有效；不新增持久化文件。
-- 测试：config-tui/tui-kit、全量 `bun test`、PTY 26、typecheck/typecheck:node/docs:check 均通过。
-
-
----
-
 ## 9. Workspace Autocomplete 与 fzf fallback（2026-11-26 追加）
 
 OpenTUI 0.8.4 没有内置 Autocomplete/Combobox；W 不再使用 `<select>`，改为：
 
 ```text
 WorkspacePicker
-  ├─ <input>            路径输入与过滤
+  ├─ <input>            路径输入与过滤（预填当前 workspace，自动聚焦）
   ├─ <scrollbox>        目录建议
   └─ SelectableRow      当前路径 / 父目录 / home / 子目录 / fzf
 ```
+
+最终签名：`{ current, validateWorkspace, onSubmit, onCancel, fzfPath?, browse? }`；`fzfPath=undefined` 检测 `Bun.which("fzf")`，`null` 强制本地 fallback，`browse` 为测试注入 seam。绝不使用 `<select>`。
 
 ### 交互
 
@@ -249,3 +240,14 @@ renderer.suspend()
 - fzf 取消/失败
 - Configure 确认
 - PTY 100/64/40
+
+---
+
+## 10. 实施结果（2026-11-26）
+
+- W1–W4 已实施；`WorkspaceGate`、`gateway-shortcut`、`workspace` 路由、Configure 的 Workspace 菜单项与旧覆盖层已删除。
+- Home / Configure 菜单页 / Gateway clients+actions 的 `W` 共用 MenuApp 的 WorkspacePicker；Configure 切换前确认，Gateway 切换后重挂载。
+- `atom config gateway` 无 config → Configure + `No config.json in <workspace>. Configure it first.`。
+- Workspace 仅当前进程有效；不新增持久化文件。
+- WorkspacePicker 使用 Input + ScrollBox autocomplete；fzf 可选，`fzfPath=null` 时隐藏 fzf 行并显示本地 fallback hint。
+- 测试：config-tui/tui-kit、全量 `bun test`、PTY 27、typecheck/typecheck:node/docs:check 均通过。

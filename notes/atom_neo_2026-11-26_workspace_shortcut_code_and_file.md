@@ -333,18 +333,26 @@ git diff --check
 新增 `workspace-picker.tsx`：
 
 ```tsx
-<Modal title="ATOM NEO · Workspace">
-  <input
-    value={input}
-    focused
-    onInput={setInput}
-    onSubmit={() => apply(input)}
-  />
-  <MenuScroll>
-    {suggestions.map(s => <SelectableRow ... />)}
-  </MenuScroll>
-  <text>{fzfAvailable ? "Ctrl+F browse with fzf" : "fzf not installed · type a path or choose a suggestion"}</text>
-</Modal>
+type WorkspacePickerProps = {
+  current: string;
+  validateWorkspace: (path: string) => string | undefined;
+  onSubmit: (path: string) => void;
+  onCancel: () => void;
+  fzfPath?: string | null;          // undefined=detect Bun.which, null=fallback
+  browse?: (root: string) => Promise<string | undefined>; // test seam
+};
+
+export function WorkspacePicker({ current, ...props }: WorkspacePickerProps) {
+  return (
+    <Modal title="ATOM NEO · Workspace" interactive={false}>
+      <input value={input} focused onInput={setInput} onSubmit={choose} />
+      <MenuScroll>
+        {suggestions.map(s => <SelectableRow ... />)}
+      </MenuScroll>
+      <text>{fzfAvailable ? "Ctrl+F browse with fzf" : "fzf not installed · type a path or choose a suggestion"}</text>
+    </Modal>
+  );
+}
 ```
 
 - 不使用 `<select>`

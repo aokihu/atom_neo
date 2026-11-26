@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, realpathSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { connect } from "node:net";
@@ -431,17 +431,26 @@ integration("MenuApp Home, Gateway workspace prompt, and quit confirmation", asy
 }, 30000);
 
 integration("MenuApp W opens the workspace prompt at 100/64/40 columns", async () => {
+  const python = Bun.which("python3");
+  expect(python).toBeTruthy();
+  const bin = join(temp, "workspace-picker-bin");
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(python!, join(bin, "python3"));
   for (const cols of [100, 64, 40]) {
     const path = emptySandbox(`menuapp-workspace-${cols}`);
     const result = await driveMenu([
       { wait: "Session", delay: 0.2, send: "w" },
-      { wait: "Workspace path", send: "\x1b\x03" },
+      { wait: "Workspace path", delay: 0.2, send: "\r\x03" },
     ], [binary, "menu", "--sandbox", path], join(temp, `menuapp-workspace-${cols}-home`), {
       ATOM_PTY_COLS: String(cols),
       ATOM_PTY_ROWS: "26",
+      PATH: bin,
     });
     expect(result.commands).toEqual([]);
     expect(result.tail).toContain("Workspace path");
+    expect(result.tail).toContain(`menuapp-workspace-${cols}`);
+    expect(result.tail).toContain("~");
+    expect(result.tail).toContain("fzf not insta");
     expect(existsSync(join(path, "config.json"))).toBe(false);
   }
 }, 30000);

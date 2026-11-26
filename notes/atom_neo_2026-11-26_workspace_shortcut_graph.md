@@ -269,8 +269,11 @@ WorkspacePicker
 Fallback:
 
 ```text
-fzf missing
+fzf missing (fzfPath=null / Bun.which miss)
   → hide fzf row
+  → footer: fzf not installed · type a path or choose a suggestion
   → Input + local directory suggestions
   → manual path Enter
 ```
+
+注入 `browse` 时不调用 renderer.suspend/spawn fzf；仅测试 seam。真实 fzf 路径始终 `suspend → spawn → resume`。

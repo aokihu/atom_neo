@@ -13,7 +13,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 | Gateway | 直接进入现有 `GatewayModal`；clients/actions 中 `W` 修改 workspace |
 | Configure | Providers & Models / Model Profiles / Decisions / Theme / Gateway / Save & Exit / Back（embedded `WizardApp`）；菜单页 `W` 修改 workspace |
 | Backup | Export / Import 表单，复用 `bootstrap/backup` |
-| Workspace Prompt | `W` 打开；路径相同关闭，不同则按页面规则切换；仅当前进程有效 |
+| WorkspacePicker | `W` 打开；Input + ScrollBox Autocomplete，fzf 可选/fallback；路径相同关闭，不同则按页面规则切换；仅当前进程有效 |
 
 ## 组件
 
@@ -38,6 +38,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 ## 测试
 
 - `menu-app.test.tsx`：Home、Home/Configure/Gateway 的 W workspace、扁平 Configure、embedded Wizard、Save & Exit、切换确认/取消、failure/Quit、100/64/40 顶栏。
+- `workspace-picker.test.tsx`：输入过滤、↑/↓/Tab/Enter/Esc、子目录/父目录/home、fzfPath=null fallback、注入 browse 的选中/取消/错误。
 - `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
 - `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。
 - `config-diff.test.ts`：白名单字段、env key-only、无变化空 diff、secret 不出现。

@@ -76,7 +76,8 @@ atom config gateway [--sandbox <path>]
 ## 交互
 
 - `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。
-- `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 Workspace Prompt。`W`/`C` 不区分 Shift（Shift+W / Shift+C 等价），Ctrl/Meta 组合不触发。
+- `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 WorkspacePicker。`W`/`C` 不区分 Shift（Shift+W / Shift+C 等价），Ctrl/Meta 组合不触发。
+- WorkspacePicker 使用 `<input>` 预填当前 workspace，并列出 current / parent / `~` / 输入路径的直接子目录（最多 12 条）作为 `ScrollBox` 建议；输入过滤，`↑/↓` 选择，`Tab` 补全，`Enter` 使用选中项或输入路径，`Esc` 取消。fzf 可用时显示 “Browse with fzf…” 并支持 `Ctrl+F`；不可用时隐藏该行，footer 显示 `fzf not installed · type a path or choose a suggestion`，手动输入始终可用。fzf 取消/失败回到 Picker，不修改 workspace。
 - Home `C` 复制 workspace；Gateway diagnostics/logs 与 diff 预览仍用 `C` 复制。
 - `Del` 在 History 删除选中 session：先弹 `MenuConfirm`，取消不得调用删除 API；active 或 attached session 在 UI 与 Core 双重拒绝。
 - `Ctrl+C`/`Ctrl+D` 退出；非 TTY 由 `startMenuApp` 明确报错，不静默降级。
