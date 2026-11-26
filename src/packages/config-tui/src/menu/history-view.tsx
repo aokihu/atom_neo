@@ -33,7 +33,7 @@ export function HistoryView({ workspace, gateway, core, actions, externalError, 
   const terminal = useTerminalIntegration();
 
   useKeyboard((event) => {
-    if (pendingDelete || event.ctrl || event.meta || event.name !== "c") return;
+    if (pendingDelete || event.ctrl || event.meta || event.name.toLowerCase() !== "c") return;
     const target = sessions[selected];
     if (!target) return;
     setNotice(terminal.copy(target.sessionId) ? `Copied ${target.sessionId}` : "Clipboard unavailable");

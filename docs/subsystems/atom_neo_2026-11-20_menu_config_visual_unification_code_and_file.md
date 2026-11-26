@@ -1,5 +1,7 @@
 # Atom Neo — Menu 与 Config 视觉统一文件与代码
 
+> **历史设计**；`WorkspaceGate` / `workspace` 路由已被 2026-11-26 W 方案取代，当前实现以 [startup-menu.md](./startup-menu.md) 为准。
+
 > 项目：`atom_neo`
 > 日期：2026-11-20
 > 开发目标：`menu_config_visual_unification`

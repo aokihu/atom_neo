@@ -26,7 +26,7 @@ export function MenuDiffConfirm({ title, diff, confirmLabel, message = "Review c
     return () => { terminal.idle("Ready"); };
   }, [terminal]);
   useKeyboard((event) => {
-    if (event.ctrl || event.meta || event.name !== "c") return;
+    if (event.ctrl || event.meta || event.name.toLowerCase() !== "c") return;
     setCopyNotice(terminal.copy(diff) ? "Copied diff" : "Clipboard unavailable");
   });
   const actions: ModalAction[] = [

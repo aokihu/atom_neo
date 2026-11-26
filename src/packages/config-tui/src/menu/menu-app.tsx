@@ -83,7 +83,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     setPendingWorkspace(undefined);
     setError("");
     setNotice("Workspace changed");
-    void refreshStatuses();
   };
 
   const go = (next: MenuRoute) => {

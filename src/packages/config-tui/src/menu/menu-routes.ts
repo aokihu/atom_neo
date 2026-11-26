@@ -50,6 +50,6 @@ export function breadcrumbFor(route: MenuRoute): string | undefined {
     case "backup-import":
       return undefined;
     case "gateway-real":
-      return route.back === "home" ? "Home / Gateway" : "Home / Configure / Gateway";
+      return route.back === "configure" ? "Home / Configure / Gateway" : undefined;
   }
 }

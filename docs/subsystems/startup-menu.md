@@ -56,7 +56,7 @@ atom config gateway [--sandbox <path>]
 - MenuApp 维护单一 workspace；Session、History、Core Server、Gateway、Configure、Backup 全部使用它。
 - 顶栏第一行左侧 `ATOM NEO · <页面名>`、右侧 muted 版本号（`Modal.headerRight`，同一行右对齐）；breadcrumb 只显示标题未体现的父级上下文。
 - `breadcrumbFor` 对 Home/Session/History/Core Server/Configure/Backup/Export/Import 返回 `undefined`，不渲染 breadcrumb 行，workspace 直接跟随标题行。
-- GatewayModal 按入口显示 `Home / Gateway` 或 `Home / Configure / Gateway`；Providers/Theme 显示多段父级 breadcrumb。只有 MenuScreen 页面显示 workspace + Gateway/Core 状态。
+- 顶级 Gateway（back=Home）标题已是 `Gateway`，不显示 breadcrumb；Configure → Gateway 显示 `Home / Configure / Gateway`。Providers/Theme 显示多段父级 breadcrumb。只有 MenuScreen 页面显示 workspace + Gateway/Core 状态。
 - 标题、breadcrumb、workspace 使用同一左缩进；宽度按 `@atom-neo/shared` 的 `stringWidth` 计算。标题先按可用宽度截断并保留完整版本号，breadcrumb 单行截断，workspace 在扣除 `workspace: ` 前缀后中部省略。64/40 列下标题+版本、breadcrumb、workspace、Gateway/Core 状态均保持单行。
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
@@ -76,7 +76,7 @@ atom config gateway [--sandbox <path>]
 ## 交互
 
 - `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。
-- `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 Workspace Prompt。
+- `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 Workspace Prompt。`W`/`C` 不区分 Shift（Shift+W / Shift+C 等价），Ctrl/Meta 组合不触发。
 - Home `C` 复制 workspace；Gateway diagnostics/logs 与 diff 预览仍用 `C` 复制。
 - `Del` 在 History 删除选中 session：先弹 `MenuConfirm`，取消不得调用删除 API；active 或 attached session 在 UI 与 Core 双重拒绝。
 - `Ctrl+C`/`Ctrl+D` 退出；非 TTY 由 `startMenuApp` 明确报错，不静默降级。
@@ -88,6 +88,7 @@ atom config gateway [--sandbox <path>]
 - Home → Gateway 直接进入 `GatewayModal`，`Esc` 返回 Home。
 - Configure → Gateway 直接进入同一 `GatewayModal`，`Esc` 返回 Configure。
 - Gateway clients/actions 中按 `W` 打开 Workspace Prompt；路径变化后更新 workspace 并重挂载 `GatewayModal`，重新加载 clients/status。忙碌操作和表单视图不响应 `W`。
+- Configure 内嵌的 GatewayModal 属于 wizard 表单视图，不响应 `W`；只有 Home/Configure 菜单页、顶级 Gateway 或 `atom config gateway` 的 clients+actions 响应。
 - 已删除 `WorkspaceGate` / Change workspace / Gateway 内 Workspace 输入。
 - Configure 由 embedded WizardApp 承载；Providers/Profiles/Decisions/Gateway 保存或取消后回到同一 Configure。Theme 中移动仅更新 Preview，Enter 才应用为 Current 并停留 Theme；Esc 返回 Configure，Save & Exit 才写入 `config.json`。
 - Configure → Save & Exit 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 在未保存时走 Quit 确认。保存使用**预览时的 config.json 快照**；预览后对 config.json 的外部修改会被快照覆盖/丢弃，需要重新预览才能包含这些修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。

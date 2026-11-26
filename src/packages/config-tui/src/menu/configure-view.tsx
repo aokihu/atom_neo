@@ -94,8 +94,8 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
   error?: string;
 }) {
   useKeyboard((event) => {
-    if (suspended || event.ctrl || event.meta || event.shift) return;
-    if (event.name === "w") onWorkspaceRequested();
+    if (suspended || event.ctrl || event.meta) return;
+    if (event.name.toLowerCase() === "w") onWorkspaceRequested();
   });
 
   const items: MenuItem[] = [

@@ -154,7 +154,7 @@ ProjectModal 在 config 模式跳过（不重写 AGENTS.md）。
 
 ### Gateway 管理视图
 
-`atom config gateway [--sandbox <path>]` 有 config 时直接打开本视图；没有 config 时进入 Configure 并显示 `No config.json in <workspace>. Configure it first.`。`atom menu` 的 Home → Gateway 与 Configure → Gateway 都直接复用同一 GatewayModal，不再经过 WorkspaceGate；`W` 可修改当前进程 workspace。`atom config` 不带 `gateway` 时打开统一 Configure 设置页。
+`atom config gateway [--sandbox <path>]` 有 config 时直接打开本视图；没有 config 时进入 Configure 并显示 `No config.json in <workspace>. Configure it first.`。`atom menu` 的 Home → Gateway 与 Configure → Gateway 都直接复用同一 GatewayModal，不再经过 WorkspaceGate；只有顶级 Gateway / `atom config gateway` 的 clients+actions 响应 `W`，Configure 内嵌的 Gateway 属于表单视图，不响应。`atom config` 不带 `gateway` 时打开统一 Configure 设置页。
 
 `GatewayModal` 在保留端口编辑的同时提供实例管理；Gateway 离线时显示 `OFFLINE`，仍可执行 install/load/pack。
 

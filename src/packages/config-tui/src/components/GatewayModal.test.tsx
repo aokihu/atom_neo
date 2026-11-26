@@ -99,6 +99,10 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
       await setup.renderOnce();
     }
   };
+  const pressShift = async (key: string) => {
+    await act(async () => setup.mockInput.pressKey(key, { shift: true }));
+    await setup.renderOnce();
+  };
   const type = async (value: string) => {
     await act(async () => setup.mockInput.pasteBracketedText(value));
     await setup.renderOnce();
@@ -112,6 +116,7 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
 
   return {
     press,
+    pressShift,
     type,
     settle,
     frame: setup.captureCharFrame,
@@ -273,14 +278,18 @@ test("W fires from clients but not while an action is busy or inside a form", as
   let requested = 0;
   const modal = await mountModal(dir, undefined, { onWorkspaceRequested: () => { requested += 1; } });
 
-  await modal.press("w");
+  await modal.pressShift("w");
   expect(requested).toBe(1);
 
-  await modal.press("RETURN", "RETURN");
+  await modal.press("RETURN");
+  await modal.pressShift("w");
+  expect(requested).toBe(2);
+
+  await modal.press("RETURN");
   await modal.settle();
   expect(modal.frame()).toContain("start alpha");
   await modal.press("w");
-  expect(requested).toBe(1);
+  expect(requested).toBe(2);
 
   await act(async () => { release(); });
   await modal.settle();
@@ -289,7 +298,7 @@ test("W fires from clients but not while an action is busy or inside a form", as
   await modal.settle();
   expect(modal.frame()).toContain("GATEWAY PORT");
   await modal.press("w");
-  expect(requested).toBe(1);
+  expect(requested).toBe(2);
 });
 
 test("diagnostics screen redacts token, URL userinfo and query secrets", async () => {

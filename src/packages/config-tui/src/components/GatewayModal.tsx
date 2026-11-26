@@ -124,12 +124,13 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   };
 
   useKeyboard((event) => {
-    if (suspended || event.ctrl || event.meta || event.shift) return;
-    if (onWorkspaceRequested && !busy && (view === "clients" || view === "actions") && event.name === "w") {
+    if (suspended || event.ctrl || event.meta) return;
+    const key = event.name.toLowerCase();
+    if (onWorkspaceRequested && !busy && (view === "clients" || view === "actions") && key === "w") {
       onWorkspaceRequested();
       return;
     }
-    if (view !== "check" && view !== "logs" || event.name !== "c") return;
+    if (view !== "check" && view !== "logs" || key !== "c") return;
     const text = redactDiagnosticText(diagnosticsText(view));
     setNotice(terminal.copy(text) ? "Copied diagnostics" : "Clipboard unavailable");
   });

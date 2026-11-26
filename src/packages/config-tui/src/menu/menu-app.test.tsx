@@ -99,6 +99,12 @@ async function mount(options: {
     await settle();
   };
 
+  const pressShift = async (key: string) => {
+    await act(async () => setup.mockInput.pressKey(key, { shift: true }));
+    await setup.renderOnce();
+    await settle();
+  };
+
   const type = async (value: string) => {
     await act(async () => setup.mockInput.pasteBracketedText(value));
     await settle();
@@ -114,7 +120,7 @@ async function mount(options: {
     await settle();
   };
 
-  return { press, type, moveMouse, clickMouse, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
+  return { press, pressShift, type, moveMouse, clickMouse, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
 }
 
 async function mountNode(element: ReactNode) {
@@ -158,11 +164,16 @@ test("home shows the integrated menu and workspace status without a breadcrumb",
   expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(0);
 });
 
-test("Home W applies a valid workspace and refreshes the shell", async () => {
+test("Home Shift+W applies a valid workspace and refreshes the shell", async () => {
   const { a, b } = workspaceSandboxes("edex", "nord");
   const app = await mount({ sandbox: a, actions: workspaceActions(a, b, "edex", "nord") });
+  app.renderer.isOsc52Supported = () => true;
+  app.renderer.copyToClipboardOSC52 = () => true;
 
-  await app.press("w");
+  await app.pressShift("c");
+  expect(app.frame()).toContain("Copied workspace");
+
+  await app.pressShift("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
   await app.press(...clearInputKeys(a));
   await app.type(b);
@@ -170,7 +181,11 @@ test("Home W applies a valid workspace and refreshes the shell", async () => {
 
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
   expect(app.frame()).toContain("Workspace changed");
+  expect(app.frame()).not.toContain("Copied workspace");
   expect(app.frame()).toContain("workspace:");
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("Theme (nord)");
 });
 
 test("Home W with the same workspace closes without reloading", async () => {
@@ -209,7 +224,7 @@ test("breadcrumbFor only returns parent context not represented by the title", (
     expect(breadcrumbFor(route)).toBeUndefined();
   }
   expect(breadcrumbFor({ name: "gateway-real", back: "configure" })).toBe("Home / Configure / Gateway");
-  expect(breadcrumbFor({ name: "gateway-real", back: "home" })).toBe("Home / Gateway");
+  expect(breadcrumbFor({ name: "gateway-real", back: "home" })).toBeUndefined();
   expect(pageTitleFor({ name: "history" })).toBe("Session / History");
   expect(pageTitleFor({ name: "core-server" })).toBe("Session / Core Server");
 });
@@ -264,25 +279,41 @@ test("Home Gateway opens GatewayModal directly", async () => {
   const app = await mount();
   await app.press("ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("GATEWAY CLIENTS");
-  expect(app.frame()).toContain("Home / Gateway");
+  expect(app.frame()).not.toContain("Home / Gateway");
   expect(app.frame()).not.toContain("Continue to Gateway");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("▄▀█");
   expect(app.frame()).not.toContain("ATOM NEO · Home");
 });
 
-test("Gateway W switches workspace and stays in clients", async () => {
+test("Gateway Shift+W handles same, invalid and changed workspaces", async () => {
   const { a, b } = workspaceSandboxes("edex", "nord");
-  const app = await mount({ sandbox: a, actions: workspaceActions(a, b, "edex", "nord") });
+  const app = await mount({
+    sandbox: a,
+    actions: workspaceActions(a, b, "edex", "nord", {
+      validateWorkspace: (path) => path === "/missing" ? "Workspace does not exist" : undefined,
+    }),
+  });
   await app.press("ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("GATEWAY CLIENTS");
 
-  await app.press("w");
+  await app.pressShift("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
+  await app.press("RETURN");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
+  expect(app.frame()).not.toContain("Workspace changed");
+
+  await app.pressShift("w");
+  await app.press(...clearInputKeys(a));
+  await app.type("/missing");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Workspace does not exist");
+  await app.press("ESCAPE");
+
+  await app.pressShift("w");
   await app.press(...clearInputKeys(a));
   await app.type(b);
   await app.press("RETURN");
-
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
   expect(app.frame()).toContain("GATEWAY CLIENTS");
   expect(app.frame()).toContain("Workspace changed");
@@ -899,8 +930,12 @@ test("Save & Exit diff suspends the underlying Configure selection", async () =>
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("w");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("w");
+  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
 
   await app.press("ARROW_DOWN");
   await app.press("ESCAPE");
@@ -940,11 +975,28 @@ test("Configure W prompt preserves unsaved wizard state", async () => {
   expect(app.frame()).toContain("Current: nord");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("Theme (nord)");
-  await app.press("w");
+  await app.pressShift("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Theme (nord)");
+});
+
+test("Configure W invalid path stays in the prompt", async () => {
+  const { a, b } = workspaceSandboxes("github-dark", "nord");
+  const app = await mount({
+    sandbox: a,
+    initialRoute: "configure",
+    actions: workspaceActions(a, b, "github-dark", "nord", {
+      validateWorkspace: (path) => path === "/missing" ? "Workspace does not exist" : undefined,
+    }),
+  });
+  await app.pressShift("w");
+  await app.press(...clearInputKeys(a));
+  await app.type("/missing");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Workspace does not exist");
+  expect(app.frame()).toContain("ATOM NEO · Workspace");
 });
 
 function workspaceSandboxes(themeA: string, themeB: string) {

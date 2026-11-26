@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useTerminalIntegration } from "@atom-neo/tui-kit";
 import { MenuScreen } from "./menu-frame";
@@ -30,13 +30,18 @@ export function MenuHome({ workspace, gateway, core, suspended = false, onWorksp
   const cardsPrimary = width >= 80;
   const compactCards = height < 32;
 
+  useEffect(() => {
+    setCopyNotice("");
+  }, [workspace, suspended, externalNotice]);
+
   useKeyboard((event) => {
-    if (suspended || event.ctrl || event.meta || event.shift) return;
-    if (event.name === "w") {
+    if (suspended || event.ctrl || event.meta) return;
+    const key = event.name.toLowerCase();
+    if (key === "w") {
       onWorkspace();
       return;
     }
-    if (event.name !== "c") return;
+    if (key !== "c") return;
     setCopyNotice(terminal.copy(workspace) ? "Copied workspace" : "Clipboard unavailable");
   });
 
