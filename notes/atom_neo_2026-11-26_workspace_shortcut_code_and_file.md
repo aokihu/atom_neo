@@ -15,6 +15,8 @@
 | 文件 | 动作 | 说明 |
 |---|---|---|
 | `src/packages/config-tui/src/menu/menu-app.tsx` | 修改 | 统一 workspace prompt/confirm；删除 WorkspaceGate/workspace 路由；W 协调 |
+| `src/packages/config-tui/src/menu/workspace-picker.tsx` | 新建 | Input + ScrollBox 自动补全 + fzf/fallback |
+| `src/packages/config-tui/src/menu/workspace-picker.test.tsx` | 新建 | 过滤/键盘/fallback/fzf mock |
 | `src/packages/config-tui/src/menu/menu-routes.ts` | 修改 | 删除 gateway-shortcut/workspace；gateway-real back home/configure；无 config 路由 |
 | `src/packages/config-tui/src/menu/menu-home.tsx` | 修改 | `W` 触发 onWorkspace；suspended 时不响应 |
 | `src/packages/config-tui/src/menu/home-dashboard.tsx` | 修改 | hint 增加 `W workspace`（不新增卡片） |
@@ -322,3 +324,52 @@ git diff --check
 - `atom config gateway` 无 config 进 Configure 提示
 - Workspace 仅当前进程有效
 - 全量测试/PTY/typecheck/docs 通过
+
+
+---
+
+## 11. WorkspacePicker（追加）
+
+新增 `workspace-picker.tsx`：
+
+```tsx
+<Modal title="ATOM NEO · Workspace">
+  <input
+    value={input}
+    focused
+    onInput={setInput}
+    onSubmit={() => apply(input)}
+  />
+  <MenuScroll>
+    {suggestions.map(s => <SelectableRow ... />)}
+  </MenuScroll>
+  <text>{fzfAvailable ? "Ctrl+F browse with fzf" : "fzf not installed · type a path or choose a suggestion"}</text>
+</Modal>
+```
+
+- 不使用 `<select>`
+- suggestions 来源：current、parent、home、输入路径的直接子目录
+- fzf 可用：`Ctrl+F` / “Browse with fzf…”
+- fzf 不可用：隐藏该行，Input + 本地建议 + 手动输入作为 fallback
+- fzf 取消/失败：返回 Picker，不修改
+- fzf 选中：仍调用 `validateWorkspace` / `normalizeWorkspace`
+- Configure 仍走未保存确认
+
+### fzf runner
+
+```ts
+async function browseWithFzf(renderer, root) {
+  await renderer.suspend();
+  try {
+    const proc = Bun.spawn(["fzf", "--walker=dir,follow,hidden", `--walker-root=${root}`, ...], {
+      stdin: "inherit", stdout: "pipe", stderr: "inherit",
+    });
+    const out = await new Response(proc.stdout).text();
+    return (await proc.exited) === 0 ? out.trim() : undefined;
+  } finally {
+    await renderer.resume();
+  }
+}
+```
+
+测试使用注入的 `browse` 函数，不实际启动 fzf。

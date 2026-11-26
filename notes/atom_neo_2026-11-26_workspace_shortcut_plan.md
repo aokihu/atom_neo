@@ -197,3 +197,55 @@ Home → Gateway → GatewayModal
 - `atom config gateway` 无 config → Configure + `No config.json in <workspace>. Configure it first.`。
 - Workspace 仅当前进程有效；不新增持久化文件。
 - 测试：config-tui/tui-kit、全量 `bun test`、PTY 26、typecheck/typecheck:node/docs:check 均通过。
+
+
+---
+
+## 9. Workspace Autocomplete 与 fzf fallback（2026-11-26 追加）
+
+OpenTUI 0.8.4 没有内置 Autocomplete/Combobox；W 不再使用 `<select>`，改为：
+
+```text
+WorkspacePicker
+  ├─ <input>            路径输入与过滤
+  ├─ <scrollbox>        目录建议
+  └─ SelectableRow      当前路径 / 父目录 / home / 子目录 / fzf
+```
+
+### 交互
+
+- W 打开 WorkspacePicker，输入框预填当前 workspace
+- 输入时过滤当前目录的直接子目录
+- ↑/↓ 选择建议；Tab 补全；Enter 使用；Esc 取消
+- fzf 可用：Ctrl+F 或选择 “Browse with fzf…” 启动
+- fzf 不可用：隐藏/禁用该行，保留输入 + 本地目录建议作为 fallback
+- fzf 取消/失败：回到 WorkspacePicker，不修改 workspace
+- fzf 选中路径仍走 validateWorkspace / normalizeWorkspace
+- Configure 仍弹未保存确认
+
+### fzf 调用
+
+```text
+renderer.suspend()
+  → fzf --walker=dir,follow,hidden
+        --walker-root=<当前目录/父目录>
+        --walker-skip=node_modules,.git,Library,Applications
+        --height=~70% --layout=reverse --border
+  → 读取 stdout
+  → renderer.resume()
+```
+
+### Fallback
+
+- fzf 不在 PATH：只使用 Input + 本地目录建议 + 手动输入
+- fzf 执行失败：显示错误，停留 Picker
+- 不把 fzf 打包进 Atom；不因 fzf 缺失阻塞 Workspace 修改
+
+### 测试
+
+- 输入过滤、↑/↓、Tab、Enter、Esc
+- 子目录/父目录/home 建议
+- fzf 不存在 fallback
+- fzf 取消/失败
+- Configure 确认
+- PTY 100/64/40

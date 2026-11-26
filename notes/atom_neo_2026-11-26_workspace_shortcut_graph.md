@@ -241,3 +241,36 @@ W4 no-config notice + docs/PTY
 | 路由删除 | 旧 gateway-shortcut/workspace 引用残留 | rg + PTY |
 | Workspace 不持久化 | 用户误以为会记住 | Top bar/文档明确“当前进程” |
 | CLI 无 config | 旧 Workspace 输入行为移除 | Configure + notice 测试 |
+
+
+---
+
+## 10. WorkspacePicker / fzf 数据流
+
+```text
+W
+  ▼
+WorkspacePicker
+  ├─ Input value
+  ├─ readdir(current/typed dir)
+  ├─ suggestions: current/parent/home/children/fzf
+  └─ keyboard ↑/↓/Tab/Enter/Esc
+        │
+        ├─ Enter valid path
+        │     └─ validate → apply/confirm
+        │
+        └─ Ctrl+F / Browse
+              └─ renderer.suspend()
+                    └─ fzf --walker=dir
+                          ├─ selected → resume → validate → apply/confirm
+                          └─ cancel/error → resume → Picker
+```
+
+Fallback:
+
+```text
+fzf missing
+  → hide fzf row
+  → Input + local directory suggestions
+  → manual path Enter
+```
