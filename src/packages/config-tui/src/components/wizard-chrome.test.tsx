@@ -65,9 +65,10 @@ test("WizardQuitConfirm distinguishes config discard from first-run quit", async
   const config = await mountModal(
     <WizardQuitConfirm open mode="config" onQuit={() => {}} onCancel={() => {}} />,
   );
-  expect(config).toContain("ATOM NEO · DISCARD UNSAVED CHANGES?");
+  expect(config).toContain("ATOM NEO · DISCARD CHANGES?");
   expect(config).toContain("Leave Configure without saving?");
   expect(config).toContain("Discard");
+  expect(config).not.toContain("UNSAVED");
   expect(config).not.toContain("QUIT WITHOUT SAVING?");
 
   const firstRun = await mountModal(
@@ -76,7 +77,7 @@ test("WizardQuitConfirm distinguishes config discard from first-run quit", async
   expect(firstRun).toContain("ATOM NEO · QUIT WITHOUT SAVING?");
   expect(firstRun).toContain("All unsaved changes will be discarded.");
   expect(firstRun).toContain("Quit");
-  expect(firstRun).not.toContain("DISCARD UNSAVED");
+  expect(firstRun).not.toContain("DISCARD CHANGES");
 });
 
 test("ApiKeyModal uses unified title, version and width", async () => {
@@ -125,22 +126,23 @@ function assertNarrowHeader(frame: string, expectedTitle: string) {
   expect(titleLine![version - 1]).toBe(" ");
 }
 
-test("Confirm and QuitConfirm keep title and version single-line at 40 columns", async () => {
+test.each([40, 48])("Confirm and QuitConfirm keep title and version single-line at %i columns", async (width) => {
   const confirm = await mountModal(
     <ConfirmModal state={initialState("config")} onSave={() => {}} onBack={() => {}} />,
-    { width: 40 },
+    { width },
   );
   assertNarrowHeader(confirm, "SAVE");
 
   const discard = await mountModal(
     <WizardQuitConfirm open mode="config" onQuit={() => {}} onCancel={() => {}} />,
-    { width: 40 },
+    { width },
   );
-  assertNarrowHeader(discard, "ATOM NEO");
+  assertNarrowHeader(discard, "ATOM NEO · DISCARD CHANGES?");
+  expect(discard).not.toContain("...");
 
   const quit = await mountModal(
     <WizardQuitConfirm open onQuit={() => {}} onCancel={() => {}} />,
-    { width: 40 },
+    { width },
   );
   assertNarrowHeader(quit, "ATOM NEO");
 });

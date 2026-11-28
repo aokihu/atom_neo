@@ -27,10 +27,11 @@ export function WizardQuitConfirm({ open, mode = "first-run", onQuit, onCancel }
   return (
     <Modal
       open={open}
-      title={config ? "ATOM NEO · DISCARD UNSAVED CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
+      title={config ? "ATOM NEO · DISCARD CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
       headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
       titleTruncate
       width={48}
+      screenMargin={config ? 2 : 4}
       zIndex={1200}
       actions={actions}
       defaultActionKey="cancel"

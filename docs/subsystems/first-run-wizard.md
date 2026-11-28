@@ -4,7 +4,7 @@
 > **Package**: `@atom-neo/config-tui` (`src/packages/config-tui/`)
 > **启动方式**: 子进程（`spawnProcess` / `node:child_process`）或独立进程入口，与主进程隔离
 
-`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Configure 菜单页使用 `Save`，保存后停留 Configure；Back/Esc 无修改直接回 Home，有未保存修改时显示 `DISCARD UNSAVED CHANGES?`（Cancel/Discard）。first-run 向导仍使用 `Save & Exit` 并结束向导，退出确认保持 `QUIT WITHOUT SAVING?`（Cancel/Quit）。Configure 菜单页按 `W` 修改当前进程 workspace；确认切换会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
+`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Configure 菜单页使用 `Save`，保存后停留 Configure；Back/Esc 无修改直接回 Home，有未保存修改时显示 `DISCARD CHANGES?`（Cancel/Discard）。first-run 向导仍使用 `Save & Exit` 并结束向导，退出确认保持 `QUIT WITHOUT SAVING?`（Cancel/Quit）。Configure 菜单页按 `W` 修改当前进程 workspace；确认切换会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
 
 ---
 
@@ -146,7 +146,7 @@ ConfigureView
   ├─ Theme             → ThemeView（左列表 + 真实色块预览；移动仅 Preview，Enter 应用并停留 Theme，Esc 回 Configure）
   ├─ Gateway (clients · port) → GatewayModal（实例列表/安装/加载/编辑/register/start/诊断）
   ├─ Save              → ConfirmModal (SAVE) → commit → Configure + Saved
-  └─ Back              → 无修改回 Home；有修改显示 DISCARD UNSAVED CHANGES?
+  └─ Back              → 无修改回 Home；有修改显示 DISCARD CHANGES?
 Esc（Configure）→ 退出确认
 ```
 

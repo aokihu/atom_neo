@@ -42,7 +42,7 @@ All unsaved changes will be discarded.
 | 场景 | 行为 |
 |---|---|
 | Configure 无未保存修改 → Back/Esc | 直接返回 Home，不弹窗 |
-| Configure 有未保存修改 → Back/Esc | 弹 `DISCARD UNSAVED CHANGES?`，Cancel 保留，Discard 返回 Home |
+| Configure 有未保存修改 → Back/Esc | 弹 `DISCARD CHANGES?`，Cancel 保留，Discard 返回 Home |
 | Configure Save 成功后 → Back/Esc | 直接返回 Home（基线已更新） |
 | first-run → Back/Quit | 保持 `QUIT WITHOUT SAVING?` / Cancel / Quit |
 | Home Esc | 保持 Quit Atom Neo |
@@ -66,7 +66,7 @@ envKeys
 
 ```text
 Configure Back（有修改）:
-  ATOM NEO · DISCARD UNSAVED CHANGES?
+  ATOM NEO · DISCARD CHANGES?
   Leave Configure without saving? All unsaved changes will be discarded.
   [Cancel] [Discard]
 

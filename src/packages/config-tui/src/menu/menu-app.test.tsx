@@ -879,7 +879,7 @@ test("Save stays on Configure and shows Saved", async () => {
 
   await app.press("ESCAPE");
   expect(app.frame()).toContain("workspace:");
-  expect(app.frame()).not.toContain("DISCARD UNSAVED");
+  expect(app.frame()).not.toContain("DISCARD CHANGES");
   expect(app.frame()).not.toContain("QUIT WITHOUT SAVING");
 });
 
@@ -1122,7 +1122,7 @@ test.each([100, 64, 40])("Configure Back/Esc returns Home without confirmation a
   const frame = app.frame();
   expect(frame).toContain("workspace:");
   expect(frame).not.toContain("QUIT WITHOUT SAVING");
-  expect(frame).not.toContain("DISCARD UNSAVED");
+  expect(frame).not.toContain("DISCARD CHANGES");
 });
 
 test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserves at %i columns", async (width) => {
@@ -1135,9 +1135,7 @@ test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserve
 
   await app.press("ESCAPE");
   const frame = app.frame();
-  const titleLine = frame.split("\n").find(line => line.includes("ATOM NEO · DIS"));
-  expect(titleLine).toBeDefined();
-  expect(titleLine).toContain("CHANGES?");
+  expect(frame).toContain("ATOM NEO · DISCARD CHANGES?");
   expect(frame).toContain("Leave Configure");
   expect(frame).not.toContain("QUIT WITHOUT SAVING");
 
@@ -1149,7 +1147,7 @@ test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserve
   await app.press("ARROW_RIGHT", "RETURN");
   expect(app.frame()).toContain("workspace:");
   expect(app.frame()).not.toContain("ATOM NEO · Configure");
-  expect(app.frame()).not.toContain("CHANGES?");
+  expect(app.frame()).not.toContain("DISCARD CHANGES?");
 });
 
 test("backup home exposes Export before Import", async () => {

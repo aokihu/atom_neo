@@ -145,7 +145,7 @@ export function WizardQuitConfirm({
   ];
   return (
     <Modal
-      title={config ? "ATOM NEO · DISCARD UNSAVED CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
+      title={config ? "ATOM NEO · DISCARD CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
       ...
     >
       <text>
@@ -174,7 +174,7 @@ export function WizardQuitConfirm({
 ### 6.2 menu-app
 
 - Configure 无修改：Esc/Back → 直接 Home，无 `QUIT WITHOUT SAVING?`
-- 改主题后 Esc：显示 `DISCARD UNSAVED CHANGES?`
+- 改主题后 Esc：显示 `DISCARD CHANGES?`
   - Esc/Cancel → 停留 Configure，主题保留
   - →/Discard → Home
 - 改主题 → Save → Saved → Esc → 直接 Home，不再确认
@@ -182,7 +182,7 @@ export function WizardQuitConfirm({
 
 ### 6.3 wizard-chrome
 
-- `WizardQuitConfirm mode="config"` → `DISCARD UNSAVED CHANGES?` / `Discard`
+- `WizardQuitConfirm mode="config"` → `DISCARD CHANGES?` / `Discard`
 - `WizardQuitConfirm`（默认 first-run）→ `QUIT WITHOUT SAVING?` / `Quit`
 - 40 列标题单行
 

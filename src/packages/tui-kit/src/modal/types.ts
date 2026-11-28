@@ -51,6 +51,8 @@ export interface ModalProps {
   /** Opt in to single-line title truncation; default keeps the original wrapping behavior. */
   titleTruncate?: boolean;
   width?: number;
+  /** Minimum horizontal screen margin used when clamping width; defaults to 4. */
+  screenMargin?: number;
   height?: number;
   placement?: ModalPlacement;
   anchorRect?: ModalAnchorRect;

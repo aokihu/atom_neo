@@ -47,3 +47,9 @@ test("object key order does not create false positives", () => {
   const reordered = state({ envKeys: { B: "2", A: "1" } });
   expect(hasUnsavedChanges(reordered, baseline)).toBe(false);
 });
+
+test("changing an existing env key value counts as unsaved", () => {
+  const baseline = state({ envKeys: { A: "1" } });
+  const changed = state({ envKeys: { A: "2" } });
+  expect(hasUnsavedChanges(changed, baseline)).toBe(true);
+});

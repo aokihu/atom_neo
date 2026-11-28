@@ -38,7 +38,7 @@ Configure Back/Esc
   │
   └─ baseline != wizard
         └─ WizardQuitConfirm(mode=config)
-              title  DISCARD UNSAVED CHANGES?
+              title  DISCARD CHANGES?
               action Cancel / Discard
                 ├─ Cancel  → 停留 Configure
                 └─ Discard → onAbort → Home
@@ -97,7 +97,7 @@ ConfigureView
                 └─ dirty  → dispatch quit-request
 
 WizardQuitConfirm
-  mode="config"     → DISCARD UNSAVED CHANGES? / Cancel / Discard
+  mode="config"     → DISCARD CHANGES? / Cancel / Discard
   mode="first-run"  → QUIT WITHOUT SAVING?      / Cancel / Quit
 ```
 
