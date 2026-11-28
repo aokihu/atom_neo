@@ -5,11 +5,6 @@ import { useMenuChrome } from "../menu/menu-frame";
 import type { WizardState } from "../wizard-logic";
 import { describeDecisions } from "./DecisionsModal";
 
-const ACTIONS: ModalAction[] = [
-  { key: "back", label: "Back", role: "cancel" },
-  { key: "save", label: "Save & Exit", role: "confirm", variant: "primary" },
-];
-
 function maskKey(key: string): string {
   if (!key) return "(not set)";
   if (key.length <= 6) return "*".repeat(key.length);
@@ -24,15 +19,20 @@ export function ConfirmModal({ state, onSave, onBack }: {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
   const entries = Object.entries(state.editedProviders);
+  const configMode = state.mode === "config";
+  const actions: ModalAction[] = [
+    { key: "back", label: "Back", role: "cancel" },
+    { key: "save", label: configMode ? "Save" : "Save & Exit", role: "confirm", variant: "primary" },
+  ];
 
   return (
     <Modal
       open
-      title="ATOM NEO · SAVE & EXIT"
+      title={configMode ? "ATOM NEO · SAVE" : "ATOM NEO · SAVE & EXIT"}
       headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
       titleTruncate
       width={64}
-      actions={ACTIONS}
+      actions={actions}
       defaultActionKey="save"
       onClose={onBack}
       onAction={(key) => {

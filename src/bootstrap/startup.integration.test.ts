@@ -506,7 +506,7 @@ integration("Menu shell stays single-line at 100/64/40 columns", async () => {
     expect(menu.tail).toContain(`v${version}`);
 
     const configure = await driveMenu([
-      { wait: "Save & Exit", send: "\x03" },
+      { wait: "Providers (1)", send: "\x03" },
     ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: String(cols), ATOM_PTY_ROWS: "26" });
     expect(configure.tail).not.toContain("Home / Configure");
     expect(configure.tail).toContain(`v${version}`);
@@ -546,7 +546,7 @@ integration("unconfigured config saves the workspace and Gateway port without wr
     { wait: "Install client package", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "GATEWAY PORT", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
     { wait: "Gateway (clients · port 4321)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
-    { wait: "SAVE & EXIT", send: "\r" },
+    { wait: "Configuration summary:", send: "\r" },
     { wait: "Review changes before writing.", send: "\r" },
     { wait: "Saved", send: "\x03" },
   ], [binary, "config", "--sandbox", path], join(temp, "empty-config-save-home"));

@@ -47,11 +47,18 @@ function assertChrome(frame: string, width: number) {
 }
 
 test("ConfirmModal uses unified title, version and width", async () => {
-  const frame = await mountModal(
+  const config = await mountModal(
     <ConfirmModal state={initialState("config")} onSave={() => {}} onBack={() => {}} />,
   );
-  expect(frame).toContain("ATOM NEO · SAVE & EXIT");
-  assertChrome(frame, 64);
+  expect(config).toContain("ATOM NEO · SAVE");
+  expect(config).not.toContain("SAVE & EXIT");
+  assertChrome(config, 64);
+
+  const firstRun = await mountModal(
+    <ConfirmModal state={initialState("first-run")} onSave={() => {}} onBack={() => {}} />,
+  );
+  expect(firstRun).toContain("ATOM NEO · SAVE & EXIT");
+  expect(firstRun).toContain("Save & Exit");
 });
 
 test("ApiKeyModal uses unified title, version and width", async () => {
@@ -105,7 +112,7 @@ test("Confirm and QuitConfirm keep title and version single-line at 40 columns",
     <ConfirmModal state={initialState("config")} onSave={() => {}} onBack={() => {}} />,
     { width: 40 },
   );
-  assertNarrowHeader(confirm, "SAVE & EXIT");
+  assertNarrowHeader(confirm, "SAVE");
 
   const quit = await mountModal(
     <WizardQuitConfirm open onQuit={() => {}} onCancel={() => {}} />,

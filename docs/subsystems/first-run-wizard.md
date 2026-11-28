@@ -4,7 +4,7 @@
 > **Package**: `@atom-neo/config-tui` (`src/packages/config-tui/`)
 > **启动方式**: 子进程（`spawnProcess` / `node:child_process`）或独立进程入口，与主进程隔离
 
-`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Save & Exit 停留 Configure；Cancel/Quit 返回 Home。Configure 菜单页按 `W` 修改当前进程 workspace；确认切换会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
+`startWizard` 仅支持 `first-run`，返回是否真正保存完成；first-run 取消仍拒绝并非零退出。配置编辑不再走独立 `startWizard("config")`，只通过 `atom config` / MenuApp Configure。MenuApp 的 Configure 直接以 embedded 模式挂载同一 `WizardApp`：不创建独立背景、不嵌套 ThemeProvider；主题通过 `onThemeChange` 驱动外层 MenuApp 即时预览。Configure 菜单页使用 `Save`，保存后停留 Configure；first-run 向导仍使用 `Save & Exit` 并结束向导。Cancel/Quit 返回 Home。Configure 菜单页按 `W` 修改当前进程 workspace；确认切换会丢弃未保存设置并从新 workspace 重新加载，取消则保持原 workspace 与 wizard state。
 
 ---
 
@@ -88,7 +88,7 @@ src/packages/config-tui/
 │   Decisions             │  No providers configured yet.     │
 │   Theme (edex)          │                                   │
 │   Gateway (port 3000)   │                                   │
-│   Save & Exit           │                                   │
+│   Save                  │                                   │
 │   ‹ Back                │                                   │
 │                                                             │
 │ ↑/↓ move · Enter open · W workspace · Esc back              │
@@ -145,7 +145,7 @@ ConfigureView
   ├─ Decisions         → DecisionsModal（fast、Prediction、Post-Conversation、Continuation）
   ├─ Theme             → ThemeView（左列表 + 真实色块预览；移动仅 Preview，Enter 应用并停留 Theme，Esc 回 Configure）
   ├─ Gateway (clients · port) → GatewayModal（实例列表/安装/加载/编辑/register/start/诊断）
-  ├─ Save & Exit       → ConfirmModal → commit → Configure + Saved
+  ├─ Save              → ConfirmModal (SAVE) → commit → Configure + Saved
   └─ Back              → 未保存退出确认
 Esc（Configure）→ 退出确认
 ```
@@ -182,7 +182,7 @@ ProjectModal 在 config 模式跳过（不重写 AGENTS.md）。
 
 在 Providers 选择 **Add OpenRouter Jev** 可预填 provider ID、`OPENROUTER_API_KEY`、`typesafe/jev-1.13` 和完整 Decisions 端点。其他兼容服务可通过 **Add Provider** 新建，在模型编辑中选择 `jev` 并填写完整的 HTTP(S) 端点。凭据沿用 API Key 表单，保存在沙箱 `.env`。
 
-在 **Decisions** 中，Fast 可选择 Jev、LLM 或 **Use Basic**（清除 `providerProfiles.fast`）。Prediction 和 Post-Conversation 各选 `legacy` 或 `jev`，Continuation 可选 `jev` 或 `rules`。使用 `jev` 模式且没有可用的 Jev 配置时，沿用运行时的 LLM 模拟。离开页面前用 Save 或 Continue 确认，最后在 Save & Exit 写盘。
+在 **Decisions** 中，Fast 可选择 Jev、LLM 或 **Use Basic**（清除 `providerProfiles.fast`）。Prediction 和 Post-Conversation 各选 `legacy` 或 `jev`，Continuation 可选 `jev` 或 `rules`。使用 `jev` 模式且没有可用的 Jev 配置时，沿用运行时的 LLM 模拟。离开页面前用 Save 或 Continue 确认，最后在 first-run 的 Save & Exit 或 Configure 的 Save 写盘。
 
 ---
 

@@ -20,7 +20,7 @@ describe("buildMenuItems", () => {
       "Decisions",
       "Theme (dracula)",
       "Gateway (clients · port 4123)",
-      "Save & Exit",
+      "Save",
     ]);
     expect(items.map(i => i.value)).toEqual([...MENU_KEYS]);
   });

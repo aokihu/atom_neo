@@ -372,7 +372,8 @@ test("atom config opens the flat Configure menu without Advanced", async () => {
   expect(frame).toContain("Decisions");
   expect(frame).toContain("Theme (edex)");
   expect(frame).toContain("Gateway (clients · port 3000)");
-  expect(frame).toContain("Save & Exit");
+  expect(frame).toContain("Save");
+  expect(frame).not.toContain("Save & Exit");
   expect(frame).not.toContain("Advanced configuration");
   expect(app.frame()).toContain("PROVIDERS");
   expect(app.frame()).toContain("No providers configured yet.");
@@ -390,7 +391,7 @@ test("Configure Providers uses the split list and live provider preview", async 
   expect(app.frame()).toContain("ATOM NEO · Configure");
 });
 
-test("Configure Theme stays open while selecting themes and saves on Save & Exit", async () => {
+test("Configure Theme stays open while selecting themes and saves on Save", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-theme-stay-"));
   tempDirs.push(sandbox);
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
@@ -553,7 +554,8 @@ test.each([26, 40])("100-column Home cards replace the split list at %i rows", a
 test.each([26, 40])("100-column Configure divider spans the full body at %i rows", async (height) => {
   const app = await mount({ initialRoute: "configure", height });
   assertFullHeightDivider(app.frame(), "Providers (0)");
-  expect(app.frame()).toContain("Save & Exit");
+  expect(app.frame()).toContain("Save");
+  expect(app.frame()).not.toContain("Save & Exit");
   expect(app.frame()).toContain("‹ Back");
 });
 
@@ -848,7 +850,7 @@ test("gateway port save errors stay inline in the modal", async () => {
   expect(app.frame()).toContain("GATEWAY PORT");
 });
 
-test("Save & Exit stays on Configure and shows Saved", async () => {
+test("Save stays on Configure and shows Saved", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-theme-"));
   tempDirs.push(sandbox);
   const app = await mount({
@@ -865,15 +867,18 @@ test("Save & Exit stays on Configure and shows Saved", async () => {
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Theme (nord)");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("SAVE & EXIT");
+  expect(app.frame()).toContain("ATOM NEO · SAVE");
+  expect(app.frame()).not.toContain("SAVE & EXIT");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
+  expect(app.frame()).toContain("ATOM NEO · SAVE");
+  expect(app.frame()).not.toContain("SAVE & EXIT");
   await app.press("RETURN");
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Saved");
 });
 
-test("Save & Exit diff Cancel returns to Configure without writing", async () => {
+test("Save diff Cancel returns to Configure without writing", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-cancel-"));
   tempDirs.push(sandbox);
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
@@ -892,7 +897,7 @@ test("Save & Exit diff Cancel returns to Configure without writing", async () =>
   expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("edex");
 });
 
-test("Save & Exit writes the preview snapshot instead of re-reading external changes", async () => {
+test("Save writes the preview snapshot instead of re-reading external changes", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-snapshot-"));
   tempDirs.push(sandbox);
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
@@ -919,7 +924,7 @@ test("Save & Exit writes the preview snapshot instead of re-reading external cha
   expect(app.frame()).toContain("Saved");
 });
 
-test("Save & Exit diff suspends the underlying Configure selection", async () => {
+test("Save diff suspends the underlying Configure selection", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-suspend-"));
   tempDirs.push(sandbox);
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({ version: 2, tui: { theme: "edex" } }));
@@ -940,7 +945,7 @@ test("Save & Exit diff suspends the underlying Configure selection", async () =>
   await app.press("ARROW_DOWN");
   await app.press("ESCAPE");
   expect(app.frame()).toContain("ATOM NEO · Configure");
-  expect(app.frame()).toContain("▶ Save & Exit");
+  expect(app.frame()).toContain("▶ Save");
 
   await app.press("RETURN");
   await app.press("RETURN");
@@ -949,7 +954,7 @@ test("Save & Exit diff suspends the underlying Configure selection", async () =>
   expect(app.frame()).toContain("Saved");
 });
 
-test("Save & Exit without visible changes writes directly", async () => {
+test("Save without visible changes writes directly", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-diff-clean-"));
   tempDirs.push(sandbox);
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({

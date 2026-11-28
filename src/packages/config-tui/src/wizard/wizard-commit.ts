@@ -23,7 +23,7 @@ function buildProviderEntry(prev: Record<string, any> | undefined, edit: Provide
 }
 
 /**
- * Pure merge used by both commit and the Save & Exit diff preview.
+ * Pure merge used by both commit and the Save diff preview.
  * Unknown fields are preserved and provider edits without models are skipped.
  */
 export function buildConfigUpdate(existing: Record<string, any>, state: WizardState): Record<string, any> {

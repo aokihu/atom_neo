@@ -16,7 +16,7 @@ export function buildMenuItems(state: WizardState): { label: string; value: Menu
     { label: "Decisions", value: "decisions" },
     { label: `Theme (${state.theme})`, value: "theme" },
     { label: `Gateway (clients · port ${state.gatewayPort})`, value: "gateway" },
-    { label: "Save & Exit", value: "save" },
+    { label: "Save", value: "save" },
   ];
 }
 

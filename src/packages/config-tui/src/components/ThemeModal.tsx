@@ -20,7 +20,7 @@ function themePreview(previewName: string, appliedName: string): MenuPreview {
       `accent      ${colors.accent.brand}`,
       "",
       "Enter applies to this TUI.",
-      "Save & Exit persists to config.json.",
+      "Save persists to config.json.",
     ],
     content: (
       <box flexDirection="column">

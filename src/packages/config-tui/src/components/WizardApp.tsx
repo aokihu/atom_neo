@@ -95,7 +95,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
       <WizardProviderViews {...views} onModelsSubmit={submitModels} />
       {pendingSave ? (
         <MenuDiffConfirm
-          title="SAVE & EXIT"
+          title="SAVE"
           diff={pendingSave.diff}
           confirmLabel="Save"
           onConfirm={() => {
