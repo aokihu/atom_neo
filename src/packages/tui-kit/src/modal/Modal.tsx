@@ -58,7 +58,6 @@ export function Modal({
   headerRight,
   titleTruncate = false,
   width = 60,
-  screenMargin = 4,
   height,
   placement = "center",
   anchorRect,
@@ -99,7 +98,7 @@ export function Modal({
     if (open) setSelectedIndex(findInitialIndex(actions, defaultActionKey));
   }, [open, actionsKey, defaultActionKey]);
 
-  const boxWidth = clamp(width, 20, Math.max(20, screenWidth - screenMargin));
+  const boxWidth = clamp(width, 20, Math.max(20, screenWidth - 4));
   const centeredTop = bordered
     ? Math.max(1, Math.floor(screenHeight / 4))
     : Math.floor(screenHeight / 3);

@@ -1,3 +1,4 @@
+import { useTerminalDimensions } from "@opentui/react";
 import { useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
 import { Modal } from "../modal";
@@ -18,8 +19,10 @@ export function WizardQuitConfirm({ open, mode = "first-run", onQuit, onCancel }
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
+  const { width } = useTerminalDimensions();
   const { version } = useMenuChrome();
   const config = mode === "config";
+  const shownVersion = config && width < 48 ? undefined : version;
   const actions: ModalAction[] = [
     { key: "cancel", label: "Cancel", role: "cancel" },
     { key: "quit", label: config ? "Discard" : "Quit", role: "destructive", variant: "danger" },
@@ -28,10 +31,9 @@ export function WizardQuitConfirm({ open, mode = "first-run", onQuit, onCancel }
     <Modal
       open={open}
       title={config ? "ATOM NEO · DISCARD CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
-      headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
+      headerRight={shownVersion ? <text fg={colors.text.muted}>v{shownVersion}</text> : undefined}
       titleTruncate
       width={48}
-      screenMargin={config ? 2 : 4}
       zIndex={1200}
       actions={actions}
       defaultActionKey="cancel"

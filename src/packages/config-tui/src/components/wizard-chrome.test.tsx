@@ -16,7 +16,7 @@ import { WizardQuitConfirm } from "../wizard/wizard-overlays";
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => { while (cleanup.length > 0) await cleanup.pop()!(); });
 
-async function mountModal(element: ReactNode, options: { width?: number; withChrome?: boolean } = {}) {
+async function mountModal(element: ReactNode, options: { width?: number; withChrome?: boolean; version?: string } = {}) {
   const reactEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = reactEnvironment.IS_REACT_ACT_ENVIRONMENT;
   reactEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,7 +24,7 @@ async function mountModal(element: ReactNode, options: { width?: number; withChr
   const root = createRoot(setup.renderer);
   const content = options.withChrome === false
     ? element
-    : <MenuChromeProvider version="9.9.9">{element}</MenuChromeProvider>;
+    : <MenuChromeProvider version={options.version ?? "9.9.9"}>{element}</MenuChromeProvider>;
   await act(async () => root.render(<ThemeProvider theme="edex">{content}</ThemeProvider>));
   for (let index = 0; index < 4; index++) {
     await act(async () => { await Bun.sleep(10); });
@@ -116,35 +116,51 @@ test("first-run without MenuChromeProvider renders no version suffix", async () 
   expect(frame).not.toContain("v9.9.9");
 });
 
-function assertNarrowHeader(frame: string, expectedTitle: string) {
+function assertNarrowHeader(frame: string, expectedTitle: string, expectedVersion = "v9.9.9") {
   const lines = frame.split("\n");
   const titleLine = lines.find(line => line.includes(expectedTitle));
   expect(titleLine).toBeDefined();
-  expect(titleLine!.trimEnd().replace(/[│]/g, "").trimEnd().endsWith("v9.9.9")).toBe(true);
-  const version = titleLine!.indexOf("v9.9.9");
+  expect(titleLine!.trimEnd().replace(/[│]/g, "").trimEnd().endsWith(expectedVersion)).toBe(true);
+  const version = titleLine!.indexOf(expectedVersion);
   expect(version).toBeGreaterThan(titleLine!.indexOf(expectedTitle));
   expect(titleLine![version - 1]).toBe(" ");
 }
 
-test.each([40, 48])("Confirm and QuitConfirm keep title and version single-line at %i columns", async (width) => {
+test.each([40, 48])("Confirm keeps title and version single-line at %i columns", async (width) => {
   const confirm = await mountModal(
     <ConfirmModal state={initialState("config")} onSave={() => {}} onBack={() => {}} />,
     { width },
   );
   assertNarrowHeader(confirm, "SAVE");
+});
 
-  const discard = await mountModal(
+test.each([40, 48])("WizardQuitConfirm uses real version at %i columns", async (width) => {
+  const realVersion = "1.25.0";
+  const config = await mountModal(
     <WizardQuitConfirm open mode="config" onQuit={() => {}} onCancel={() => {}} />,
-    { width },
+    { width, version: realVersion },
   );
-  assertNarrowHeader(discard, "ATOM NEO · DISCARD CHANGES?");
-  expect(discard).not.toContain("...");
+  expect(config).toContain("ATOM NEO · DISCARD CHANGES?");
+  expect(config).not.toContain("...");
+  if (width < 48) {
+    expect(config).not.toContain(`v${realVersion}`);
+  } else {
+    assertNarrowHeader(config, "ATOM NEO · DISCARD CHANGES?", `v${realVersion}`);
+  }
 
   const quit = await mountModal(
     <WizardQuitConfirm open onQuit={() => {}} onCancel={() => {}} />,
-    { width },
+    { width, version: realVersion },
   );
-  assertNarrowHeader(quit, "ATOM NEO");
+  expect(quit).toContain("ATOM NEO");
+  assertNarrowHeader(quit, "ATOM NEO", `v${realVersion}`);
+  if (width < 48) {
+    expect(quit).toContain("...");
+    expect(quit).toContain("SAVING?");
+  } else {
+    expect(quit).toContain("ATOM NEO · QUIT WITHOUT SAVING?");
+    expect(quit).not.toContain("...");
+  }
 });
 
 test("MenuConfirm keeps the full short hint at 40 columns", async () => {
