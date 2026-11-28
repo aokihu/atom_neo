@@ -11,7 +11,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 | History | 读取 Core `GET /api/sessions`；打开/删除 |
 | Core Server | Start / Stop（受控 shutdown）/ Attach |
 | Gateway | 直接进入现有 `GatewayModal`；clients/actions 中 `W` 修改 workspace |
-| Configure | Providers & Models / Model Profiles / Decisions / Theme / Gateway / Save / Back（embedded `WizardApp`）；菜单页 `W` 修改 workspace |
+| Configure | Providers & Models / Model Profiles / Decisions / Theme / Gateway / Save / Back（embedded `WizardApp`）；菜单页 `W` 修改 workspace；Back/Esc 干净直回 Home，dirty 显示 Discard 确认 |
 | Backup | Export / Import 表单，复用 `bootstrap/backup` |
 | WorkspacePicker | `W` 打开；Input + ScrollBox Autocomplete，fzf 可选/fallback；路径相同关闭，不同则按页面规则切换；仅当前进程有效 |
 
@@ -37,7 +37,7 @@ OpenTUI 的 menu/config 统一入口，由 `atom menu`、`atom config`、`atom c
 
 ## 测试
 
-- `menu-app.test.tsx`：Home、Home/Configure/Gateway 的 W workspace、扁平 Configure、embedded Wizard、Save、切换确认/取消、failure/Quit、100/64/40 顶栏。
+- `menu-app.test.tsx`：Home、Home/Configure/Gateway 的 W workspace、扁平 Configure、embedded Wizard、Save、Back 干净直回/Dirty Discard、切换确认/取消、failure/Quit、100/64/40 顶栏。
 - `workspace-picker.test.tsx`：输入过滤、↑/↓/Tab/Enter/Esc、子目录/父目录/home、12 子目录可见窗口、隐藏列表输入隔离、窄屏短标签/footer、fzfPath=null fallback、fzf exit 1/130/2、注入 browse 的选中/取消/错误、40/100 列布局。
 - `menu-select.test.tsx`：原生 Select 的方向键、wrap、`Shift+↑/↓`、description 开关与空态。
 - `menu-scroll.test.tsx`：PageUp/PageDown/Home/End 与 sticky bottom。

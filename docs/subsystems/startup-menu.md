@@ -75,7 +75,7 @@ atom config gateway [--sandbox <path>]
 
 ## 交互
 
-- `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。
+- `↑/↓` 移动，`Enter` 打开/执行，`Esc` 返回上一级；Home Esc 打开 Quit 确认。Configure 的 Back/Esc 返回 Home：干净状态直接返回，dirty 状态显示 Discard 确认。
 - `W` 仅在 Home、Configure 菜单页、Gateway clients/actions 生效；表单/输入框/确认框/密码框及忙碌 Gateway 操作中不响应。`W` 打开共享 WorkspacePicker。`W`/`C` 不区分 Shift（Shift+W / Shift+C 等价），Ctrl/Meta 组合不触发。
 - WorkspacePicker 使用 `<input>` 预填当前 workspace，并列出 current / parent / `~` / 输入路径的直接子目录（最多 12 条）作为 `ScrollBox` 建议；输入过滤，`↑/↓` 选择，`Tab` 补全，`Enter` 使用选中项或输入路径，`Esc` 取消。相对路径相对**当前 workspace**解析，`~` 展开为 home。建议窗口按终端高度显示最多 6 行，选中项（含末尾 fzf 行）自动保持在可见窗口内；空间不足时隐藏建议列表，优先保证 error/footer/hint/底部边框不重叠。窄屏使用短标签（current / `../name` / `~` / `d00/`），宽屏保留完整路径。`width < 60` 时 footer 使用 `no fzf · type a path` / `Ctrl+F fzf`，hint 使用 `↑↓ · Tab · Enter · Esc`；宽屏保留完整文案。空输入提示 `Workspace path is required`。
 - fzf 可用时显示 “Browse with fzf…” 并支持 `Ctrl+F`；不可用时隐藏该行，footer 显示 `fzf not installed · type a path or choose a suggestion`，手动输入始终可用。fzf exit 1/130 视为取消/无匹配，其他非零显示 stderr 摘要并停留 Picker；选中路径仍走 validate/normalize。
@@ -93,7 +93,7 @@ atom config gateway [--sandbox <path>]
 - Configure 内嵌的 GatewayModal 属于 wizard 表单视图，不响应 `W`；只有 Home/Configure 菜单页、顶级 Gateway 或 `atom config gateway` 的 clients+actions 响应。
 - 已删除 `WorkspaceGate` / Change workspace / Gateway 内 Workspace 输入。
 - Configure 由 embedded WizardApp 承载；Providers/Profiles/Decisions/Gateway 保存或取消后回到同一 Configure。Theme 中移动仅更新 Preview，Enter 才应用为 Current 并停留 Theme；Esc 返回 Configure，Save 才写入 `config.json`。
-- Configure → Save 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 在未保存时走 Quit 确认。保存使用**预览时的 config.json 快照**；预览后对 config.json 的外部修改会被快照覆盖/丢弃，需要重新预览才能包含这些修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。
+- Configure → Save 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 无未保存修改时直接返回 Home；有未保存修改时显示 `DISCARD UNSAVED CHANGES?`，Cancel 保留、Discard 返回 Home。保存使用**预览时的 config.json 快照**；预览后对 config.json 的外部修改会被快照覆盖/丢弃，需要重新预览才能包含这些修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。
 - `GatewayModal` / `GatewayInstanceForm` 与 `atom gateway` CLI actions 复用，不复制表单。
 - Gateway 端口保存只校验 1–65535 并在原 config 上合并；损坏的 `config.json` 返回内联错误，不崩溃渲染器。
 - 安装/加载/保存不自动 start；Register/Start 需显式操作。

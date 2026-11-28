@@ -876,6 +876,11 @@ test("Save stays on Configure and shows Saved", async () => {
   await app.press("RETURN");
   expect(app.frame()).toContain("ATOM NEO · Configure");
   expect(app.frame()).toContain("Saved");
+
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("workspace:");
+  expect(app.frame()).not.toContain("DISCARD UNSAVED");
+  expect(app.frame()).not.toContain("QUIT WITHOUT SAVING");
 });
 
 test("Save diff Cancel returns to Configure without writing", async () => {
@@ -1111,16 +1116,40 @@ test.each([64, 40])("Configure long labels and details never wrap at %i columns"
   expect(lines.filter(line => line.startsWith("workspace:"))).toHaveLength(1);
 });
 
-test("Configure Escape asks for quit confirmation", async () => {
-  const app = await mount({ initialRoute: "configure" });
+test.each([100, 64, 40])("Configure Back/Esc returns Home without confirmation at %i columns", async (width) => {
+  const app = await mount({ initialRoute: "configure", width });
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("QUIT WITHOUT SAVING?");
+  const frame = app.frame();
+  expect(frame).toContain("workspace:");
+  expect(frame).not.toContain("QUIT WITHOUT SAVING");
+  expect(frame).not.toContain("DISCARD UNSAVED");
+});
+
+test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserves at %i columns", async (width) => {
+  const app = await mount({ initialRoute: "configure", width });
+
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("ARROW_DOWN", "RETURN");
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("Theme (github-dark)");
+
+  await app.press("ESCAPE");
+  const frame = app.frame();
+  const titleLine = frame.split("\n").find(line => line.includes("ATOM NEO · DIS"));
+  expect(titleLine).toBeDefined();
+  expect(titleLine).toContain("CHANGES?");
+  expect(frame).toContain("Leave Configure");
+  expect(frame).not.toContain("QUIT WITHOUT SAVING");
+
   await app.press("ESCAPE");
   expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("Theme (github-dark)");
+
   await app.press("ESCAPE");
   await app.press("ARROW_RIGHT", "RETURN");
-  expect(app.frame()).toContain("Home");
-  expect(app.frame()).toContain("▄▀█");
+  expect(app.frame()).toContain("workspace:");
+  expect(app.frame()).not.toContain("ATOM NEO · Configure");
+  expect(app.frame()).not.toContain("CHANGES?");
 });
 
 test("backup home exposes Export before Import", async () => {

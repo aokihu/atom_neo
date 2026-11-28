@@ -491,6 +491,23 @@ integration("MenuApp Configure/Providers/Theme/Gateway entries and narrow layout
     ATOM_PTY_COLS: "64", ATOM_PTY_ROWS: "26",
   });
   expect(narrow.tail).toContain("ATOM NEO · Configure");
+
+  const cleanBack = await driveMenu([
+    { wait: "Providers (1)", send: "\x1b" },
+    { wait: "▄▀█", send: "\x03" },
+  ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: "100", ATOM_PTY_ROWS: "26" });
+  expect(cleanBack.tail).toContain("▄▀█");
+  expect(cleanBack.tail).not.toContain("DISCARD UNSAVED CHANGES?");
+
+  const dirtyBack = await driveMenu([
+    { wait: "Theme (edex)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "background", send: "\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Current: github-dark", delay: 0.3, send: "\x1b" },
+    { wait: "W workspace", delay: 0.3, send: "\x1b" },
+    { wait: "DISCARD UNSAVED CHANGES?", delay: 0.2, send: "\x03" },
+  ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: "100", ATOM_PTY_ROWS: "26" });
+  expect(dirtyBack.tail).toContain("DISCARD UNSAVED CHANGES?");
+  expect(dirtyBack.tail).toContain("Leave Configure without saving?");
 }, 40000);
 
 integration("Menu shell stays single-line at 100/64/40 columns", async () => {

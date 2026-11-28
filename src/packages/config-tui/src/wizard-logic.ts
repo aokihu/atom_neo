@@ -30,4 +30,4 @@ export {
   removeModelAt,
 } from "./wizard/wizard-input";
 
-export { buildConfigUpdate, commit, writeEnvKeys } from "./wizard/wizard-commit";
+export { buildConfigUpdate, commit, hasUnsavedChanges, writeEnvKeys } from "./wizard/wizard-commit";

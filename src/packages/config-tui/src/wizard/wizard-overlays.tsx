@@ -2,11 +2,7 @@ import { useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
 import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
-
-const QUIT_ACTIONS: ModalAction[] = [
-  { key: "cancel", label: "Cancel", role: "cancel" },
-  { key: "quit", label: "Quit", role: "destructive", variant: "danger" },
-];
+import type { WizardMode } from "../wizard-logic";
 
 export function WizardBackground() {
   const { colors } = useTheme();
@@ -15,23 +11,37 @@ export function WizardBackground() {
   );
 }
 
-export function WizardQuitConfirm({ open, onQuit, onCancel }: { open: boolean; onQuit: () => void; onCancel: () => void }) {
+export function WizardQuitConfirm({ open, mode = "first-run", onQuit, onCancel }: {
+  open: boolean;
+  mode?: WizardMode;
+  onQuit: () => void;
+  onCancel: () => void;
+}) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
+  const config = mode === "config";
+  const actions: ModalAction[] = [
+    { key: "cancel", label: "Cancel", role: "cancel" },
+    { key: "quit", label: config ? "Discard" : "Quit", role: "destructive", variant: "danger" },
+  ];
   return (
     <Modal
       open={open}
-      title="ATOM NEO · QUIT WITHOUT SAVING?"
+      title={config ? "ATOM NEO · DISCARD UNSAVED CHANGES?" : "ATOM NEO · QUIT WITHOUT SAVING?"}
       headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
       titleTruncate
       width={48}
       zIndex={1200}
-      actions={QUIT_ACTIONS}
+      actions={actions}
       defaultActionKey="cancel"
       onClose={onCancel}
       onAction={(key) => { if (key === "quit") onQuit(); else onCancel(); }}
     >
-      <text fg={colors.text.secondary}>All unsaved changes will be discarded.</text>
+      <text fg={colors.text.secondary}>
+        {config
+          ? "Leave Configure without saving? All unsaved changes will be discarded."
+          : "All unsaved changes will be discarded."}
+      </text>
     </Modal>
   );
 }

@@ -3,6 +3,31 @@ import { upsertEnv, writeFileAtomic } from "@atom-neo/shared";
 import { readJsonFile } from "./wizard-prefill";
 import type { ProviderEdit, WizardState } from "./wizard-state";
 
+const SAVED_FIELDS = [
+  "theme",
+  "gatewayPort",
+  "profiles",
+  "decisionMode",
+  "editedProviders",
+  "envKeys",
+] as const;
+
+function stableValue(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map(key => `${JSON.stringify(key)}:${stableValue((value as Record<string, unknown>)[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** Compare only fields that are written to disk; transient edit projections are ignored. */
+export function hasUnsavedChanges(current: WizardState, baseline: WizardState): boolean {
+  return SAVED_FIELDS.some(field => stableValue(current[field]) !== stableValue(baseline[field]));
+}
+
 /** Upsert the given keys into .env — existing lines are replaced, other lines (incl. old keys) are preserved. */
 export function writeEnvKeys(envPath: string, keys: Record<string, string>): void {
   const existing = existsSync(envPath) ? readFileSync(envPath, "utf-8") : "";

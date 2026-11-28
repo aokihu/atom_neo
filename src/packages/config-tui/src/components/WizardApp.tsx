@@ -4,8 +4,8 @@ import type { ModelEdit } from "./ModelsModal";
 import type { GatewayInstanceActions } from "../gateway-status";
 import { buildConfigDiff } from "../menu/config-diff";
 import { MenuDiffConfirm } from "../menu/menu-diff";
-import { buildConfigUpdate, commit, finalizeEdit, readEnvKeys, readJsonFile } from "../wizard-logic";
-import type { WizardMode } from "../wizard-logic";
+import { buildConfigUpdate, commit, finalizeEdit, hasUnsavedChanges, readEnvKeys, readJsonFile } from "../wizard-logic";
+import type { WizardMode, WizardState } from "../wizard-logic";
 import { allowDecisionProviders, createWizardUiState, resolveView, wizardReducer } from "../wizard/wizard-reducer";
 import type { WizardInitialView } from "../wizard/wizard-reducer";
 import { WizardBackground, WizardQuitConfirm } from "../wizard/wizard-overlays";
@@ -23,6 +23,19 @@ export type WizardChrome = {
   error?: string;
 };
 
+function prepareSave(sandboxPath: string, wizard: WizardState): { diff: string; existing: Record<string, any> } | undefined {
+  const existing = readJsonFile(`${sandboxPath}/config.json`) ?? {};
+  const envBeforeKeys = Object.keys(readEnvKeys(`${sandboxPath}/.env`));
+  const envAfterKeys = [...new Set([...envBeforeKeys, ...Object.keys(wizard.envKeys)])];
+  const diff = buildConfigDiff({
+    before: existing,
+    after: buildConfigUpdate(existing, wizard),
+    envBeforeKeys,
+    envAfterKeys,
+  });
+  return diff ? { diff, existing } : undefined;
+}
+
 export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onComplete, onAbort, chrome }: {
   sandboxPath: string;
   mode: WizardMode;
@@ -34,9 +47,18 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
 }) {
   const [ui, dispatch] = useReducer(wizardReducer, undefined, () => createWizardUiState(mode, sandboxPath, initialView));
   const [pendingSave, setPendingSave] = useState<{ diff: string; existing: Record<string, any> }>();
+  const [baseline, setBaseline] = useState(ui.wizard);
   const { wizard, pending } = ui;
   const view = resolveView(ui);
   const allowJev = allowDecisionProviders(ui);
+  const dirty = hasUnsavedChanges(wizard, baseline);
+  const requestConfigureBack = () => {
+    if (mode === "config" && !dirty) {
+      onAbort();
+      return;
+    }
+    dispatch({ type: "quit-request" });
+  };
 
   const submitModels = (patch: ModelEdit) => {
     if (!pending || finalizeEdit(wizard, pending, patch) === null) return false;
@@ -46,23 +68,16 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
 
   const finishSave = (snapshot?: Record<string, any>) => {
     commit(sandboxPath, wizard, snapshot);
+    setBaseline(wizard);
     dispatch({ type: "confirm-back" });
     onComplete();
   };
 
   const save = () => {
     if (mode === "config") {
-      const existing = readJsonFile(`${sandboxPath}/config.json`) ?? {};
-      const envBeforeKeys = Object.keys(readEnvKeys(`${sandboxPath}/.env`));
-      const envAfterKeys = [...new Set([...envBeforeKeys, ...Object.keys(wizard.envKeys)])];
-      const diff = buildConfigDiff({
-        before: existing,
-        after: buildConfigUpdate(existing, wizard),
-        envBeforeKeys,
-        envAfterKeys,
-      });
-      if (diff) {
-        setPendingSave({ diff, existing });
+      const pending = prepareSave(sandboxPath, wizard);
+      if (pending) {
+        setPendingSave(pending);
         return;
       }
     }
@@ -88,6 +103,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
           core={chrome.core}
           suspended={chrome.suspended || view?.kind !== "menu" || Boolean(pendingSave)}
           onWorkspaceRequested={chrome.onWorkspaceRequested}
+          onBackRequested={requestConfigureBack}
           notice={chrome.notice}
           error={chrome.error}
         />
@@ -119,6 +135,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
       )}
       <WizardQuitConfirm
         open={ui.quitConfirm}
+        mode={mode}
         onQuit={onAbort}
         onCancel={() => dispatch({ type: "quit-cancel" })}
       />

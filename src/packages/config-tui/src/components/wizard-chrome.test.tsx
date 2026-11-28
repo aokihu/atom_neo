@@ -61,6 +61,24 @@ test("ConfirmModal uses unified title, version and width", async () => {
   expect(firstRun).toContain("Save & Exit");
 });
 
+test("WizardQuitConfirm distinguishes config discard from first-run quit", async () => {
+  const config = await mountModal(
+    <WizardQuitConfirm open mode="config" onQuit={() => {}} onCancel={() => {}} />,
+  );
+  expect(config).toContain("ATOM NEO · DISCARD UNSAVED CHANGES?");
+  expect(config).toContain("Leave Configure without saving?");
+  expect(config).toContain("Discard");
+  expect(config).not.toContain("QUIT WITHOUT SAVING?");
+
+  const firstRun = await mountModal(
+    <WizardQuitConfirm open onQuit={() => {}} onCancel={() => {}} />,
+  );
+  expect(firstRun).toContain("ATOM NEO · QUIT WITHOUT SAVING?");
+  expect(firstRun).toContain("All unsaved changes will be discarded.");
+  expect(firstRun).toContain("Quit");
+  expect(firstRun).not.toContain("DISCARD UNSAVED");
+});
+
 test("ApiKeyModal uses unified title, version and width", async () => {
   const frame = await mountModal(
     <ApiKeyModal provider="deepseek" apiKey="" apiKeyEnv="DEEPSEEK_API_KEY"
@@ -113,6 +131,12 @@ test("Confirm and QuitConfirm keep title and version single-line at 40 columns",
     { width: 40 },
   );
   assertNarrowHeader(confirm, "SAVE");
+
+  const discard = await mountModal(
+    <WizardQuitConfirm open mode="config" onQuit={() => {}} onCancel={() => {}} />,
+    { width: 40 },
+  );
+  assertNarrowHeader(discard, "ATOM NEO");
 
   const quit = await mountModal(
     <WizardQuitConfirm open onQuit={() => {}} onCancel={() => {}} />,

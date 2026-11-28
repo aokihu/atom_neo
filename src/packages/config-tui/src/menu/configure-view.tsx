@@ -82,7 +82,7 @@ export function describeSelection(key: MenuKey, state: WizardState): string[] {
   }
 }
 
-export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, onWorkspaceRequested, notice, error }: {
+export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, onWorkspaceRequested, onBackRequested, notice, error }: {
   ui: WizardUiState;
   dispatch: (action: WizardAction) => void;
   workspace: string;
@@ -90,6 +90,7 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
   core: "online" | "offline" | "unknown";
   suspended?: boolean;
   onWorkspaceRequested: () => void;
+  onBackRequested: () => void;
   notice?: string;
   error?: string;
 }) {
@@ -123,10 +124,10 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
       preview={preview}
       suspended={suspended}
       onSelect={(key) => {
-        if (key === "back") dispatch({ type: "quit-request" });
+        if (key === "back") onBackRequested();
         else dispatch({ type: "menu-select", key: key as WizardMenuKey });
       }}
-      onBack={() => dispatch({ type: "quit-request" })}
+      onBack={onBackRequested}
       hint="↑/↓ move · Enter open · W workspace · Esc back"
       notice={notice}
       error={error}
