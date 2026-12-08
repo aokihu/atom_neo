@@ -20,7 +20,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
   return {
     theme: "edex",
     gatewayPort: 3000,
-    gateway: { install: async () => "", load: async () => "", pack: async () => "" },
+    gateway: {},
     hasConfig: () => true,
     validateWorkspace: () => undefined,
     normalizeWorkspace: (path) => path,
@@ -38,7 +38,6 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
-    setGatewayPort: () => {},
     ...overrides,
   };
 }

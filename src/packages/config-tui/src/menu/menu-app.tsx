@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRenderer } from "@opentui/react";
 import { ThemeProvider, useTerminalIntegration } from "@atom-neo/tui-kit";
 import { GatewayModal } from "../components/GatewayModal";
 import { WizardApp } from "../components/WizardApp";
 import { MenuHome } from "./menu-home";
+import { getMenuTheme } from "./menu-theme";
 import { MenuChromeProvider, MenuConfirm } from "./menu-frame";
 import { WorkspacePicker } from "./workspace-picker";
 import { SessionView } from "./session-view";
-import { HistoryView } from "./history-view";
 import { CoreServerView } from "./core-server-view";
 import { BackupExportView, BackupImportView, BackupView } from "./backup-view";
 import { breadcrumbFor, pageTitleFor, routeFor } from "./menu-routes";
@@ -38,6 +39,10 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspacePromptFrom>();
   const [pendingWorkspace, setPendingWorkspace] = useState<string>();
   const terminal = useTerminalIntegration();
+  const renderer = useRenderer();
+  const palette = useMemo(() => getMenuTheme(theme), [theme]);
+
+  useEffect(() => { renderer.setBackgroundColor(palette.colors.bg.page); }, [renderer, palette]);
 
   useEffect(() => {
     terminal.titleFor(pageTitleFor(route), workspace);
@@ -104,7 +109,7 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
     }
     if (route.name === "configure") return setRoute({ name: "home" });
     if (route.name === "session") return setRoute({ name: "home" });
-    if (route.name === "history" || route.name === "core-server") return setRoute({ name: "session" });
+    if (route.name === "core-server") return setRoute({ name: "session" });
     if (route.name === "backup") return setRoute({ name: "home" });
     if (route.name === "backup-export" || route.name === "backup-import") return setRoute({ name: "backup" });
     return setRoute({ name: "home" });
@@ -113,8 +118,8 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
   const statusProps = { workspace, gateway, core, error };
 
   return (
-    <ThemeProvider theme={theme}>
-      <MenuChromeProvider version={version} breadcrumb={breadcrumbFor(route)}>
+    <ThemeProvider value={palette}>
+      <MenuChromeProvider version={version} breadcrumb={breadcrumbFor(route)} workspace={workspace}>
       {quitConfirm ? (
         <MenuConfirm
           title="Quit"
@@ -143,18 +148,10 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
           workspace={workspace}
           gateway={gateway}
           core={core}
-          onChat={(continueSession) => onExit({ kind: "chat", sandbox: workspace, continueSession })}
-          onHistory={() => go({ name: "history" })}
-          onCoreServer={() => go({ name: "core-server" })}
-          onBack={back}
-        />
-      ) : route.name === "history" ? (
-        <HistoryView
-          workspace={workspace}
-          gateway={gateway}
-          core={core}
+          onChat={() => onExit({ kind: "chat", sandbox: workspace, continueSession: false })}
           actions={actions}
-          externalError={error}
+          error={error}
+          onCoreServer={() => go({ name: "core-server" })}
           onBack={back}
           onRefreshStatus={() => { void refreshStatuses(); }}
           onOpen={(sessionId) => {
@@ -182,10 +179,6 @@ export function MenuApp({ sandbox, initialRoute = "home", initialError, version,
           externalNotice={notice}
           suspended={Boolean(workspacePrompt)}
           onWorkspaceRequested={() => requestWorkspace("gateway")}
-          onSubmit={(port) => {
-            actions.setGatewayPort(port);
-            setGatewayPort(port);
-          }}
           onBack={back}
         />
       ) : route.name === "configure" ? (

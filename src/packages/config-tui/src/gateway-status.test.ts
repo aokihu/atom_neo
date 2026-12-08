@@ -161,9 +161,6 @@ describe("configured and supervisor merge", () => {
     publishRuntime(dir, "http://127.0.0.1:3100");
     const { fetchImpl } = fakeFetch(() => Response.json({ clients: [STATUS] }));
     const actions: GatewayInstanceActions = {
-      install: async () => "installed",
-      load: async () => "loaded",
-      pack: async () => "packed",
       describe: async () => ({
         config: { "bot-token": { label: "Bot Token", type: "string", required: true, secret: true } },
         clientArgs: { mode: "longpoll" },

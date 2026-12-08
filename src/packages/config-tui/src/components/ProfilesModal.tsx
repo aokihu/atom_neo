@@ -3,6 +3,8 @@ import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
 import { SelectableRow, useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
+import { MenuEditorList } from "../menu/menu-editor-list";
+import type { EditorPane } from "../menu/menu-editor-list";
 
 const LEVELS = ["advanced", "balanced", "basic"] as const;
 
@@ -17,11 +19,14 @@ const ACTIONS: ModalAction[] = [
   { key: "save", label: "Save", role: "confirm", variant: "primary" },
 ];
 
-export function ProfilesModal({ profiles, modelIds, onSubmit, onBack }: {
-  profiles: { advanced: string; balanced: string; basic: string };
+type Profiles = { advanced: string; balanced: string; basic: string; fast?: string };
+
+export function ProfilesModal({ profiles, modelIds, onSubmit, onBack, pane }: {
+  profiles: Profiles;
   modelIds: string[];
-  onSubmit: (profiles: { advanced: string; balanced: string; basic: string }) => void;
+  onSubmit: (profiles: Profiles) => void;
   onBack: () => void;
+  pane?: EditorPane;
 }) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
@@ -37,6 +42,13 @@ export function ProfilesModal({ profiles, modelIds, onSubmit, onBack }: {
       return { ...prev, [level]: options[(i + 1) % options.length] };
     });
   };
+
+  if (pane) return (
+    <MenuEditorList {...pane} title="Model Profiles"
+      rows={[...LEVELS.map(level => `${LEVEL_LABELS[level].split(" (")[0]}: ${draft[level]}`), "Apply"]}
+      selected={levelIndex} onSelectionChange={setLevelIndex} actionStart={LEVELS.length}
+      onActivate={index => index === LEVELS.length ? onSubmit(draft) : cycle(index)} />
+  );
 
   return (
     <Modal

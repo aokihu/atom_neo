@@ -86,6 +86,7 @@ export function Modal({
   const { colors } = useTheme();
   const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
   const bordered = chrome === "bordered";
+  const page = chrome === "page";
   const isList = listLength != null && listLength > 0;
   const actionsKey = useMemo(() => actionSignature(actions), [actions]);
 
@@ -102,7 +103,8 @@ export function Modal({
   const centeredTop = bordered
     ? Math.max(1, Math.floor(screenHeight / 4))
     : Math.floor(screenHeight / 3);
-  const boxHeight = height == null
+  const pageHeightLimit = Math.max(1, screenHeight - 2);
+  const boxHeight = page ? Math.min(height ?? pageHeightLimit, pageHeightLimit) : height == null
     ? undefined
     : bordered
       ? clamp(height, 6, Math.max(6, screenHeight - centeredTop - 2))
@@ -132,11 +134,15 @@ export function Modal({
     }
 
     const fallbackX = Math.floor((screenWidth - panelWidth) / 2);
+    if (page) {
+      const top = Math.floor((screenHeight - (boxHeight ?? screenHeight)) / 2);
+      return { left: Math.max(0, fallbackX), top, width: panelWidth };
+    }
     if (bordered) return { left: Math.max(0, fallbackX), top: centeredTop, width: panelWidth };
     if (placement === "top") return { left: fallbackX, top: 2, width: panelWidth };
     if (placement === "bottom") return { left: fallbackX, bottom: 2, width: panelWidth };
     return { left: fallbackX, top: Math.floor(screenHeight / 3), width: panelWidth };
-  }, [anchorRect, anchorPosition, modalPosition, matchAnchorWidth, offsetX, offsetY, placement, boxWidth, boxHeight, bordered, centeredTop, screenWidth, screenHeight]);
+  }, [anchorRect, anchorPosition, modalPosition, matchAnchorWidth, offsetX, offsetY, placement, boxWidth, boxHeight, page, bordered, centeredTop, screenWidth, screenHeight]);
 
   const moveSelection = useCallback((direction: 1 | -1) => {
     if (actions.length === 0) return;
@@ -226,7 +232,7 @@ export function Modal({
         paddingTop={0}
         paddingBottom={0}
         paddingX={1}
-        backgroundColor={colors.bg.popup}
+        backgroundColor={page ? colors.bg.page : colors.bg.popup}
       >
         {(title || headerRight) && (headerRight || titleTruncate ? (
           <box
@@ -261,7 +267,7 @@ export function Modal({
           focused={!isList || actionFocus}
         />
         {hint && (
-          <box flexShrink={0} paddingTop={1}>
+          <box flexShrink={0} paddingTop={page ? 0 : 1} border={page ? ["top"] : undefined} borderColor={page ? colors.border.default : undefined}>
             <text fg={colors.text.muted} {...(hintTruncate ? { wrapMode: "none" as const, truncate: true } : {})}>{hint}</text>
           </box>
         )}

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useKeyboard } from "@opentui/react";
+import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { FieldInput, Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
-import { Modal } from "../modal";
 import { redactDiagnosticText } from "../menu/config-diff";
-import { truncateByWidth, useMenuChrome } from "../menu/menu-frame";
+import { MENU_READER_HEIGHT, MenuPage, MenuScreen, truncateByWidth, useMenuChrome } from "../menu/menu-frame";
 import { MenuScroll } from "../menu/menu-scroll";
 import { MenuSelect } from "../menu/menu-select";
 import { parsePort } from "../wizard-logic";
@@ -19,9 +18,10 @@ import type {
   GatewayInstanceStatus,
 } from "../gateway-status";
 import { GatewayInstanceForm } from "./GatewayInstanceForm";
+import { GatewayClientCatalog } from "./GatewayClientCatalog";
 import { splitFieldValues } from "../gateway-instance-form";
 
-type View = "clients" | "actions" | "check" | "logs" | "port" | "install" | "load-dir" | "load-id" | "pack" | "edit";
+type View = "clients" | "actions" | "check" | "logs" | "port" | "install" | "dev-help" | "load-dir" | "load-id" | "pack" | "edit";
 type Item = { key: string; label: string; detail?: string };
 
 function sourceLabel(client: GatewayInstanceStatus): string {
@@ -58,22 +58,20 @@ const ACTION_ITEMS: Item[] = [
   { key: "check", label: "Check platform credentials" },
   { key: "logs", label: "Diagnostics / logs" },
   { key: "edit", label: "Edit configuration" },
-  { key: "pack", label: "Pack directory (developer)" },
+  { key: "pack", label: "Export client package" },
   { key: "back", label: "‹ back" },
 ];
 
 const CONFIGURED_ACTION_ITEMS: Item[] = [
   { key: "register", label: "Register with Gateway" },
   { key: "edit", label: "Edit configuration" },
-  { key: "pack", label: "Pack directory (developer)" },
+  { key: "pack", label: "Export client package" },
   { key: "back", label: "‹ back" },
 ];
 
-function actionItems(client: GatewayInstanceStatus): Item[] {
-  if (!isRegistered(client)) {
-    return CONFIGURED_ACTION_ITEMS.filter(item => item.key !== "pack" || client.source.type === "directory");
-  }
-  return ACTION_ITEMS.filter(item => item.key !== "pack" || client.source.type === "directory");
+function actionItems(client: GatewayInstanceStatus, developerMode: boolean): Item[] {
+  const items = isRegistered(client) ? ACTION_ITEMS : CONFIGURED_ACTION_ITEMS;
+  return items.filter(item => item.key !== "pack" || (developerMode && client.source.type === "directory"));
 }
 
 export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadcrumbOverride, externalNotice, suspended = false, onSubmit, onBack, onWorkspaceRequested }: {
@@ -83,18 +81,19 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   breadcrumb?: string;
   externalNotice?: string;
   suspended?: boolean;
-  onSubmit: (port: number) => void;
+  onSubmit?: (port: number) => void;
   onBack: () => void;
   onWorkspaceRequested?: () => void;
 }) {
   const { colors, syntaxStyle } = useTheme();
-  const { version, breadcrumb: contextBreadcrumb } = useMenuChrome();
+  const { breadcrumb: contextBreadcrumb } = useMenuChrome();
+  const { height } = useTerminalDimensions();
   const breadcrumb = breadcrumbOverride ?? contextBreadcrumb;
-  const versionRight = version ? <text fg={colors.text.muted}>v{version}</text> : undefined;
   const [clients, setClients] = useState<GatewayInstanceStatus[] | null | undefined>(undefined);
   const [offline, setOffline] = useState(false);
   const [view, setView] = useState<View>("clients");
   const [selected, setSelected] = useState(0);
+  const [clientSelection, setClientSelection] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeId, setActiveId] = useState<string>();
@@ -102,6 +101,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
   const terminal = useTerminalIntegration();
+  const developer = gatewayActions?.developer;
 
   const diagnosticsText = (mode: "check" | "logs"): string => {
     const lines = diagnostics?.events ?? [];
@@ -130,7 +130,11 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       onWorkspaceRequested();
       return;
     }
-    if (view !== "check" && view !== "logs" || key !== "c") return;
+    if ((view === "actions" || view === "dev-help") && !busy && (key === "escape" || key === "left")) {
+      open("clients");
+      return;
+    }
+    if ((view !== "check" && view !== "logs") || key !== "c") return;
     const text = redactDiagnosticText(diagnosticsText(view));
     setNotice(terminal.copy(text) ? "Copied diagnostics" : "Clipboard unavailable");
   });
@@ -145,6 +149,7 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       setOffline(result.offline);
     } catch (err) {
       setClients(null);
+      setOffline(false);
       setError(err instanceof Error ? err.message : String(err));
     }
   };
@@ -183,12 +188,13 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   };
 
   const showDiagnostics = async (mode: "check" | "logs") => {
-    if (!active) return;
+    if (!active || busy) return;
     if (!isRegistered(active)) {
       setError("Register this instance before checking platform diagnostics");
       return;
     }
     setError("");
+    setBusy("Loading diagnostics…");
     terminal.working("Loading diagnostics…");
     try {
       setDiagnostics(await fetchGatewayDiagnostics(sandbox, active.id));
@@ -198,24 +204,21 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       const message = err instanceof Error ? err.message : String(err);
       setError(message);
       terminal.error(message);
+    } finally {
+      setBusy("");
     }
   };
 
-  const runOffline = async (action: "install" | "load" | "pack", value: string, id?: string) => {
-    if (!gatewayActions) {
-      setError("Gateway actions are unavailable in this context");
-      return;
-    }
-    if (busy) return;
+  const runDeveloperAction = async (action: "load" | "pack", value: string, id?: string) => {
+    if (!developer || busy) return;
     setError("");
     setBusy(`${action} ${value}…`);
     terminal.working(`${action} ${value}…`);
     try {
-      const result = action === "install" ? await gatewayActions.install(value)
-        : action === "load" ? await gatewayActions.load(value, id || undefined)
-        : await gatewayActions.pack(value);
+      const result = action === "load" ? await developer.load(value, id || undefined) : await developer.pack(value);
       await refresh();
       open("clients");
+      setClientSelection(0);
       setNotice(result.trim() || `${action}: ok`);
       terminal.done(`${action}: ok`);
       if (action !== "pack") terminal.notify(`${action} completed`, "ATOM NEO");
@@ -231,8 +234,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
   };
 
   const saveEdit = async (values: Record<string, string>) => {
-    if (!active) return;
+    if (!active || busy) return;
     const { secrets } = splitFieldValues(active.config, values);
+    setBusy(`Saving ${active.id}…`);
     try {
       saveGatewayInstance(sandbox, active, values, secrets);
       await refresh();
@@ -240,261 +244,175 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
       setNotice(`Saved ${active.id}; ${isRegistered(active) ? "restart/reload to apply" : "configured, not registered"}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy("");
     }
   };
-
-  if (view === "edit" && active) {
-    return (
-      <GatewayInstanceForm
-        title={`ATOM NEO · INSTANCE CONFIG · ${active.id}`}
-        breadcrumb={breadcrumb}
-        mode="edit"
-        fields={active.config}
-        initialValues={active.clientArgs}
-        configuredSecrets={active.secretFields}
-        error={error}
-        onSubmit={saveEdit}
-        onCancel={() => open("actions")}
-      />
-    );
-  }
-
-  if (view === "port") {
-    return (
-      <Modal open title="ATOM NEO · GATEWAY PORT" breadcrumb={breadcrumb}
-        headerRight={versionRight} titleTruncate width={56} interactive={false} onClose={() => open("clients")} hint="Enter save · Esc cancel">
-        <FieldInput
-          label="Port"
-          value={String(port)}
-          placeholder="1-65535"
-          error={error}
-          onSubmit={(text) => {
-            const parsed = parsePort(text);
-            if (parsed === undefined) {
-              setError("Port must be an integer between 1 and 65535");
-              return;
-            }
-            try {
-              onSubmit(parsed);
-            } catch (caught) {
-              setError(caught instanceof Error ? caught.message : String(caught));
-              return;
-            }
-            setNotice("Port saved; restart Gateway to apply");
-            open("clients");
-          }}
-          onCancel={() => open("clients")}
-        />
-      </Modal>
-    );
-  }
-
-  if (view === "install" || view === "load-dir" || view === "pack") {
-    const label = view === "install" ? "Archive path" : view === "load-dir" ? "Client directory" : "Client directory to pack";
-    return (
-      <Modal
-        open
-        title={`ATOM NEO · ${view === "install" ? "INSTALL CLIENT PACKAGE" : view === "load-dir" ? "LOAD CLIENT DIRECTORY" : "PACK CLIENT"}`}
-        breadcrumb={breadcrumb}
-        headerRight={versionRight}
-        titleTruncate
-        width={72}
-        interactive={false}
-        onClose={() => open("clients")}
-        hint="Enter continue · Esc cancel"
-      >
-        {busy ? <box marginBottom={1} flexShrink={0}><Spinner label={busy} /></box> : null}
-        <FieldInput
-          key={view}
-          label={label}
-          value={draft}
-          error={error}
-          onSubmit={(value) => {
-            if (!value) {
-              setError(`${label} is required`);
-              return;
-            }
-            if (view === "load-dir") {
-              setDraft(value);
-              open("load-id");
-              return;
-            }
-            void runOffline(view, value);
-          }}
-          onCancel={() => open("clients")}
-        />
-      </Modal>
-    );
-  }
-
-  if (view === "load-id") {
-    return (
-      <Modal open title="ATOM NEO · LOAD CLIENT DIRECTORY" breadcrumb={breadcrumb}
-        headerRight={versionRight} titleTruncate width={72} interactive={false} onClose={() => open("clients")} hint="Enter continue · Esc cancel">
-        {busy ? <box marginBottom={1} flexShrink={0}><Spinner label={busy} /></box> : null}
-        <FieldInput
-          key="load-id"
-          label="Instance ID (optional)"
-          value=""
-          placeholder="manifest.id"
-          error={error}
-          onSubmit={(id) => void runOffline("load", draft, id)}
-          onCancel={() => open("clients")}
-        />
-      </Modal>
-    );
-  }
 
   if (view === "check" || view === "logs") {
     const content = redactDiagnosticText(diagnosticsText(view));
     return (
-      <Modal
-        open
-        title={`ATOM NEO · ${view === "check" ? "CLIENT CHECK" : "DIAGNOSTICS"} · ${activeId ?? ""}`}
-        breadcrumb={breadcrumb}
-        headerRight={versionRight}
-        titleTruncate
-        width={96}
-        height={20}
-        onClose={() => open("actions")}
-        hint="C copy · PgUp/PgDn scroll · Esc back"
-      >
-        <box flexDirection="column" flexGrow={1} minHeight={0}>
-          {notice ? <text fg={colors.status.success} flexShrink={0}>{notice}</text> : null}
-          <MenuScroll height={14} width="100%" focusable focused>
-            {syntaxStyle ? (
-              <code content={content} filetype="text" syntaxStyle={syntaxStyle} selectable width="100%" />
-            ) : (
-              <text>{content}</text>
-            )}
-          </MenuScroll>
-        </box>
-      </Modal>
+      <MenuPage title={`Gateway Clients / ${view === "check" ? "Client check" : "Diagnostics"}`}
+        workspace={sandbox} breadcrumb={breadcrumb} height={MENU_READER_HEIGHT} onClose={() => open("actions")}
+        hint="C copy · PgUp/PgDn scroll · Esc back">
+        <text fg={colors.text.bright}>Client: {activeId}</text>
+        {notice ? <text fg={colors.status.success} flexShrink={0}>{notice}</text> : null}
+        <MenuScroll flexGrow={1} focusable focused>
+          {syntaxStyle ? <code content={content} filetype="text" syntaxStyle={syntaxStyle} selectable width="100%" />
+            : <text>{content}</text>}
+        </MenuScroll>
+      </MenuPage>
     );
   }
 
-  if (view === "actions" && active) {
-    const items = actionItems(active);
-    return (
-      <Modal
-        open
-        title={`ATOM NEO · INSTANCE · ${active.id}`}
-        breadcrumb={breadcrumb}
-        headerRight={versionRight}
-        titleTruncate
-        width={80}
-        interactive={!suspended}
-        onClose={() => open("clients")}
-        hint="↑/↓ select · Enter choose · W workspace · Esc back"
-      >
-        <box flexDirection="column">
-          <text fg={colors.text.muted}>{sourceLabel(active)}</text>
-          {isRegistered(active) ? (
-            <text fg={colors.text.muted}>state {active.state} · port {active.port} · {active.platform}</text>
-          ) : (
-            <text fg={colors.status.warning ?? colors.text.muted}>configured · unregistered</text>
-          )}
-          {active.descriptionError ? (
-            <text fg={colors.status.error}>Manifest: {active.descriptionError}</text>
-          ) : null}
-          {lastError(active) ? <text fg={colors.status.error}>{lastError(active)}</text> : null}
-          {busy ? <box marginTop={1} flexShrink={0}><Spinner label={busy} /></box> : null}
-          <box marginTop={1} flexDirection="column">
-            <MenuSelect
-              options={items.map(item => ({ key: item.key, label: item.label }))}
-              selected={Math.min(selected, Math.max(0, items.length - 1))}
-              onSelectionChange={(index) => setSelected(index)}
-              onActivate={(index) => {
-                const key = items[index]?.key;
-                if (key === "back") open("clients");
-                else if (key === "start" || key === "stop" || key === "reload" || key === "register") void runAction(key);
-                else if (key === "check" || key === "logs") void showDiagnostics(key);
-                else if (key === "edit") open("edit");
-                else if (key === "pack") {
-                  setDraft(active.source.type === "directory" ? active.source.directory : "");
-                  open("pack");
-                }
-              }}
-              height={Math.min(10, Math.max(1, items.length))}
-              width="100%"
-              focused={!suspended}
-              showDescription={false}
-            />
-          </box>
-          {error ? <text fg={colors.status.error}>{error}</text> : null}
-          {notice || externalNotice
-            ? <text fg={colors.status.success ?? colors.text.muted}>{notice || externalNotice}</text>
-            : null}
-        </box>
-      </Modal>
-    );
-  }
-
+  const devLabel = developer ? "" : " · Dev";
   const items: Item[] = [
-    ...(clients ? clientItems(clients) : []),
-    { key: "refresh", label: "Refresh" },
-    { key: "install", label: "Install client package" },
-    { key: "load", label: "Load client directory" },
-    { key: "pack", label: "Pack client directory (developer)" },
-    { key: "port", label: "Gateway port" },
-    { key: "back", label: "‹ back" },
+    ...clientItems(clients ?? []),
+    { key: "refresh", label: "Refresh", detail: "Reload Gateway status and configured clients." },
+    ...(gatewayActions?.catalog ? [{ key: "install", label: "Install client package", detail: "Browse the client catalog." }] : []),
+    { key: "load", label: `Load client directory${devLabel}`, detail: "Use a development client from a local directory." },
+    { key: "pack", label: `Export client package${devLabel}`, detail: "Create an installable archive in the client's dist/." },
+    ...(onSubmit ? [{ key: "port", label: "Gateway port", detail: `Listening port: ${port}` }] : []),
+    { key: "back", label: "‹ Back", detail: "Return to the previous menu." },
   ];
-  // Native Select has no separate trailing column; fold details into one
-  // truncated name so status/platform/source never wrap to a second row.
-  const selectOptions = items.map(item => ({
-    key: item.key,
-    label: truncateByWidth(item.detail ? `${item.label} · ${item.detail}` : item.label, 88),
-  }));
 
-  return (
-    <Modal
-      open
-      title="ATOM NEO · GATEWAY CLIENTS"
-      breadcrumb={breadcrumb}
-      headerRight={versionRight}
-      titleTruncate
-      width={96}
-      height={22}
-      interactive={!suspended}
-      onClose={onBack}
-      hint="↑/↓ select · Enter open · W workspace · Esc back"
-    >
-      <box flexDirection="column">
-        {clients === undefined ? <text fg={colors.text.muted}>Loading…</text> : null}
-        {clients === null && error ? <text fg={colors.status.error}>Unable to load Gateway status.</text> : null}
-        {offline ? <text fg={colors.status.warning}>OFFLINE — config-only entries remain editable</text> : null}
-        {clients !== null && clients !== undefined && clients.length === 0 && !offline
-          ? <text fg={colors.text.muted}>No configured clients.</text>
-          : null}
-        {busy ? <box flexShrink={0}><Spinner label={busy} /></box> : null}
+  function activate(key: string, enterPane = false) {
+    if (key === "back") { if (!enterPane) onBack(); }
+    else if (key === "refresh") { if (!enterPane) void refresh(); }
+    else if (key === "install" || (key === "port" && onSubmit)) open(key);
+    else if (key === "load" || key === "pack") {
+      if (!developer) {
+        open("dev-help");
+        return;
+      }
+      setDraft("");
+      open(key === "load" ? "load-dir" : key);
+    } else if (key.startsWith(CLIENT_KEY_PREFIX)) {
+      setActiveId(key.slice(CLIENT_KEY_PREFIX.length));
+      open("actions");
+    }
+  }
+
+  const backToClients = () => { if (!busy) open("clients"); };
+
+  function pane(item: Item, width: number) {
+    if (view === "edit" && active) return (
+      <GatewayInstanceForm title={`${active.id} / Configuration`} mode="edit"
+        fields={active.config} initialValues={active.clientArgs} configuredSecrets={active.secretFields}
+        error={error} pane={{ width, focused: !suspended && !busy }} onSubmit={saveEdit}
+        onCancel={() => { if (!busy) open("actions"); }} />
+    );
+    if (view === "port" && onSubmit) return (
+      <>
+        <FieldInput label="Gateway port" value={String(port)} placeholder="1–65535" error={error}
+          onSubmit={text => {
+            const parsed = parsePort(text);
+            if (parsed === undefined) { setError("Port must be an integer between 1 and 65535"); return; }
+            try { onSubmit(parsed); } catch (caught) {
+              setError(caught instanceof Error ? caught.message : String(caught));
+              return;
+            }
+            open("clients");
+            setNotice("Port updated in Configure draft");
+          }}
+          onCancel={backToClients} />
+        <text fg={colors.text.muted}>Save in Configure, then restart Gateway.</text>
+      </>
+    );
+    if (view === "install" && gatewayActions?.catalog) return (
+      <GatewayClientCatalog catalog={gatewayActions.catalog} onBack={backToClients} onInstalled={message => {
+        open("clients");
+        setNotice(message);
+      }} />
+    );
+    if (view === "dev-help" || (view === "clients" && !developer && (item.key === "load" || item.key === "pack"))) return (
+      <>
+        <text fg={colors.text.bright}>{item.label}</text>
+        <text fg={colors.text.secondary}>Enable developer mode and reopen:</text>
+        <text fg={colors.accent.brand}>ATOM_GATEWAY_DEV=1 atom menu</text>
+      </>
+    );
+    if (view === "clients" && item.key === "refresh" && !onSubmit) return (
+      <>
+        <text fg={colors.text.bright}>Refresh</text>
+        <text fg={colors.text.secondary} wrapMode="none" truncate>{item.detail}</text>
+        <text fg={colors.text.secondary}>Configured port: {port}</text>
+        <text fg={colors.text.muted}>Edit in Configure › Gateway.</text>
+      </>
+    );
+    if (view === "load-id") return (
+      <FieldInput key="load-id" label="Instance ID (optional)" value="" placeholder="manifest.id" error={error}
+        onSubmit={id => void runDeveloperAction("load", draft, id)} onCancel={backToClients} />
+    );
+    if (view === "load-dir" || view === "pack") {
+      const label = view === "load-dir" ? "Client directory" : "Client directory to export";
+      return (
+        <FieldInput key={view} label={label} value={draft} error={error}
+          onSubmit={value => {
+            if (busy) return;
+            if (!value) { setError(`${label} is required`); return; }
+            setDraft(value);
+            if (view === "load-dir") open("load-id");
+            else void runDeveloperAction("pack", value);
+          }} onCancel={backToClients} />
+      );
+    }
+
+    const client = view === "actions" ? active : clients?.find(entry => item.key === CLIENT_KEY_PREFIX + entry.id);
+    if (!client) return;
+    const options = actionItems(client, Boolean(developer));
+    return (
+      <>
+        <text fg={colors.text.bright} wrapMode="none" truncate flexShrink={0}>{client.id}</text>
+        <text fg={colors.text.secondary} wrapMode="none" truncate flexShrink={0}>{sourceLabel(client)}</text>
+        {isRegistered(client)
+          ? <text fg={colors.text.secondary} wrapMode="none" truncate flexShrink={0}>{client.state} · {client.platform} · port {client.port}</text>
+          : <text fg={colors.status.warning} flexShrink={0}>Configured · Unregistered</text>}
+        {client.descriptionError ? <text fg={colors.status.error} wrapMode="none" truncate>Manifest: {client.descriptionError}</text> : null}
+        {lastError(client) ? <text fg={colors.status.error} wrapMode="none" truncate>{lastError(client)}</text> : null}
         <MenuSelect
-          options={selectOptions}
-          selected={Math.min(selected, Math.max(0, items.length - 1))}
-          onSelectionChange={(index) => setSelected(index)}
-          onActivate={(index) => {
-            const item = items[index];
-            if (!item) return;
-            if (item.key === "back") onBack();
-            else if (item.key === "refresh") void refresh();
-            else if (item.key === "install" || item.key === "load" || item.key === "pack") {
-              setDraft("");
-              open(item.key === "load" ? "load-dir" : item.key);
-            } else if (item.key === "port") open("port");
-            else if (item.key.startsWith(CLIENT_KEY_PREFIX)) {
-              setActiveId(item.key.slice(CLIENT_KEY_PREFIX.length));
-              open("actions");
+          options={options.map(option => ({ key: option.key, label: truncateByWidth(option.label, width - 4) }))}
+          selected={selected}
+          onSelectionChange={setSelected}
+          onActivate={(_index, option) => {
+            const { key } = option;
+            if (key === "back") backToClients();
+            else if (key === "start" || key === "stop" || key === "reload" || key === "register") void runAction(key);
+            else if (key === "check" || key === "logs") void showDiagnostics(key);
+            else if (key === "edit") open("edit");
+            else if (key === "pack" && client.source.type === "directory") {
+              setDraft(client.source.directory);
+              open("pack");
             }
           }}
-          height={Math.min(10, Math.max(1, items.length))}
-          width="100%"
-          focused={!suspended}
+          height={Math.max(1, Math.min(options.length, height - 12))}
+          focused={view === "actions" && !suspended && !busy}
           showDescription={false}
         />
-        {error ? <text fg={colors.status.error}>{error}</text> : null}
-        {notice || externalNotice
-          ? <text fg={colors.text.muted}>{notice || externalNotice}</text>
-          : null}
-      </box>
-    </Modal>
+      </>
+    );
+  }
+
+  const editing = view !== "clients";
+  const workspaceHint = onWorkspaceRequested ? " · W workspace" : "";
+  const hint = view === "clients" ? `↑/↓ select · Enter open${workspaceHint} · Esc back`
+    : view === "actions" ? `↑/↓ actions · Enter run${workspaceHint} · Esc clients`
+    : view === "edit" ? "↑/↓ field · Enter edit · Tab actions · Esc back"
+    : view === "dev-help" ? "Esc clients"
+    : view === "install" ? "↑/↓ select · Enter install · Esc clients" : "Enter apply · Esc clients";
+  return (
+    <MenuScreen title="Gateway Clients" workspace={sandbox} breadcrumb={breadcrumb}
+      items={items} selectedIndex={clientSelection} onSelectionChange={setClientSelection}
+      onSelect={activate} onEnterPane={key => activate(key, true)} onBack={onBack}
+      paneFocused={editing} suspended={editing || suspended}
+      renderPane={pane} hint={hint}
+      error={view === "clients" || view === "actions" ? error : undefined}
+      notice={notice || externalNotice}>
+      {clients === undefined ? <text fg={colors.text.muted}>Loading…</text> : null}
+      {clients === null ? <text fg={colors.status.error}>Unable to load Gateway status.</text> : null}
+      {offline ? <text fg={colors.status.warning}>OFFLINE — config-only entries remain editable</text> : null}
+      {clients && !clients.length && !offline ? <text fg={colors.text.muted}>No configured clients.</text> : null}
+      {busy ? <Spinner label={busy} /> : null}
+    </MenuScreen>
   );
 }

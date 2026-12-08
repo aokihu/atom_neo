@@ -5,6 +5,8 @@ import { useTheme } from "@atom-neo/tui-kit";
 import { DEFAULT_DECISION_MODES } from "../wizard-logic";
 import { useMenuChrome } from "../menu/menu-frame";
 import type { DecisionModes, WizardState } from "../wizard-logic";
+import { MenuEditorList } from "../menu/menu-editor-list";
+import type { EditorPane } from "../menu/menu-editor-list";
 
 type DecisionSettings = DecisionModes & { fast?: string };
 
@@ -22,12 +24,13 @@ export function describeDecisions(state: WizardState): string[] {
   ];
 }
 
-export function DecisionsModal({ state, modelIds, onSubmit, onProviders, onBack }: {
+export function DecisionsModal({ state, modelIds, onSubmit, onProviders, onBack, pane }: {
   state: WizardState;
   modelIds: string[];
   onSubmit: (settings: DecisionSettings) => void;
   onProviders: (settings: DecisionSettings) => void;
   onBack: () => void;
+  pane?: EditorPane;
 }) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
@@ -58,6 +61,21 @@ export function DecisionsModal({ state, modelIds, onSubmit, onProviders, onBack 
     setDraft({ ...draft, [key]: draft[key] === "jev" ? alternative : "jev" });
   }
 
+  const explanation = "Jev modes use LLM simulation when Jev is unavailable.";
+  if (pane) return (
+    <>
+      <MenuEditorList {...pane} title="Decisions"
+        rows={[...rows.map(({ label, value }) => `${label}: ${value}`), "Apply", "Providers ›"]}
+        selected={selected} onSelectionChange={setSelected} actionStart={rows.length}
+        onActivate={index => {
+          if (index === rows.length) onSubmit(draft);
+          else if (index === rows.length + 1) onProviders(draft);
+          else cycle(index);
+        }} />
+      <text fg={colors.text.muted}>{explanation}</text>
+    </>
+  );
+
   return (
     <Modal open title="ATOM NEO · DECISIONS"
       headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
@@ -79,7 +97,7 @@ export function DecisionsModal({ state, modelIds, onSubmit, onProviders, onBack 
         </box>
       ))}
       <box marginTop={1}>
-        <text fg={colors.text.muted}>Jev modes use LLM simulation when Jev is unavailable.</text>
+        <text fg={colors.text.muted}>{explanation}</text>
       </box>
     </Modal>
   );

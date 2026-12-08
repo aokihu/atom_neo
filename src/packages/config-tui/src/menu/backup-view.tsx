@@ -19,6 +19,7 @@ export function BackupView({ workspace, gateway, core, notice, onExport, onImpor
   return (
     <MenuScreen
       title="Backup"
+      height={14}
       workspace={workspace}
       gateway={gateway}
       core={core}
@@ -28,9 +29,9 @@ export function BackupView({ workspace, gateway, core, notice, onExport, onImpor
         { key: "back", label: "‹ Back" },
       ]}
       preview={(item): MenuPreview => {
-        if (item.key === "export") return { title: "EXPORT", lines: ["Package config.json and .env.", "", "Password optional; plaintext requires confirmation."] };
-        if (item.key === "import") return { title: "IMPORT", lines: ["Restore from an .atombak archive.", "", "Encrypted archives ask for a password."] };
-        return { title: "BACK", lines: ["Return to Home.", "", "Esc back."] };
+        if (item.key === "export") return { title: "Export", lines: ["Includes config.json and .env.", "A password encrypts the archive.", "Unencrypted export requires confirmation."] };
+        if (item.key === "import") return { title: "Import", lines: ["Restore from an .atombak archive.", "Review changes before restoring."] };
+        return { title: "Back", lines: ["Return to Home."] };
       }}
       onSelect={(key) => key === "export" ? onExport() : key === "import" ? onImport() : onBack()}
       onBack={onBack}
@@ -311,7 +312,8 @@ export function BackupImportView({ actions, workspace, gateway, core, title, onD
 
   return (
     <MenuDiffConfirm
-      title={`${title} · ${envMode === "replace" ? "REPLACE" : "MERGE"}`}
+      title={`${title} / Review`}
+      workspace={workspace}
       diff={previewDiff}
       message={`Apply ${envMode} import to config.json/.env in ${workspace}?`}
       confirmLabel={busy ? "Importing…" : "Import"}

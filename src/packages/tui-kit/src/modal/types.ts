@@ -18,8 +18,8 @@ export type ModalActionRole = "confirm" | "cancel" | "destructive";
 
 export type ModalActionVariant = "normal" | "primary" | "danger";
 
-/** `plain` is the chat TUI look; `bordered` is the config wizard look. */
-export type ModalChrome = "plain" | "bordered";
+/** `page` is a centered menu panel with a reserved footer. */
+export type ModalChrome = "plain" | "bordered" | "page";
 
 export interface ModalAnchorRect {
   x: number;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMenuActions } from "./menu-actions";
@@ -20,49 +20,13 @@ function sandbox(): string {
 }
 
 describe("MenuActions adapter", () => {
-  test("validates workspaces and updates gateway port without losing config", () => {
+  test("validates workspaces and reads the configured Gateway port", () => {
     const dir = sandbox();
     const actions = createMenuActions(dir);
     expect(actions.hasConfig(dir)).toBe(true);
     expect(actions.validateWorkspace(dir)).toBeUndefined();
     expect(actions.validateWorkspace(join(dir, "missing"))).toContain("does not exist");
-
-    actions.setGatewayPort(4123);
-    expect(actions.gatewayPort).toBe(4123);
-    expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8"))).toMatchObject({
-      providers: {},
-      gateway: { port: 4123 },
-    });
-    expect(statSync(join(dir, "config.json")).mode & 0o777).toBe(0o600);
-  });
-
-  test("port edits preserve unknown top-level and nested config fields", () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, "config.json"), JSON.stringify({
-      version: 2,
-      customSection: { feature: "keep-me" },
-      unknownTop: 7,
-      tui: { theme: "nord", customTui: true },
-      gateway: { port: 3000, clients: [], customGateway: { region: "local" } },
-    }));
-    const actions = createMenuActions(dir);
-    actions.setGatewayPort(4321);
-
-    const config = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
-    expect(config.gateway).toEqual({ port: 4321, clients: [], customGateway: { region: "local" } });
-    expect(config.customSection).toEqual({ feature: "keep-me" });
-    expect(config.unknownTop).toBe(7);
-    expect(config.tui).toEqual({ theme: "nord", customTui: true });
-    expect(statSync(join(dir, "config.json")).mode & 0o777).toBe(0o600);
-    expect(() => actions.setGatewayPort(0)).toThrow("1 and 65535");
-  });
-
-  test("refuses to save a port when config.json is corrupt", () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, "config.json"), "{not-json");
-    const actions = createMenuActions(dir);
-    expect(() => actions.setGatewayPort(4321)).toThrow("Invalid config.json");
-    expect(readFileSync(join(dir, "config.json"), "utf8")).toBe("{not-json");
+    expect(actions.gatewayPort).toBe(3000);
   });
 
   test("switches workspace with a normalized path and refreshes settings", () => {

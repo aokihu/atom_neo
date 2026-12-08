@@ -51,7 +51,7 @@ function buildProviderEntry(prev: Record<string, any> | undefined, edit: Provide
  * Pure merge used by both commit and the Save diff preview.
  * Unknown fields are preserved and provider edits without models are skipped.
  */
-export function buildConfigUpdate(existing: Record<string, any>, state: WizardState): Record<string, any> {
+export function buildConfigUpdate(existing: Record<string, any>, state: WizardState, removedProviders: readonly string[] = []): Record<string, any> {
   const prevProviders = (existing.providers ?? {}) as Record<string, Record<string, any>>;
 
   const merged: Record<string, any> = { ...existing };
@@ -60,6 +60,7 @@ export function buildConfigUpdate(existing: Record<string, any>, state: WizardSt
     merged.decisionMode = { ...(existing.decisionMode ?? {}), ...state.decisionMode };
   }
   merged.providers = { ...prevProviders };
+  for (const id of removedProviders) delete merged.providers[id];
   for (const [id, edit] of Object.entries(state.editedProviders)) {
     if (edit.models.length === 0) continue;
     merged.providers[id] = buildProviderEntry(prevProviders[id], edit);
@@ -76,11 +77,11 @@ export function buildConfigUpdate(existing: Record<string, any>, state: WizardSt
  * Invalid provider edits (no models) are skipped so a cancelled edit can never corrupt the config.
  * first-run additionally writes AGENTS.md (when described) and the .atom/installed marker.
  */
-export function commit(sandboxPath: string, state: WizardState, snapshot?: Record<string, any>): void {
+export function commit(sandboxPath: string, state: WizardState, snapshot?: Record<string, any>, removedProviders?: readonly string[]): void {
   mkdirSync(sandboxPath, { recursive: true });
 
   const existing = snapshot ?? readJsonFile(`${sandboxPath}/config.json`) ?? {};
-  const merged = buildConfigUpdate(existing, state);
+  const merged = buildConfigUpdate(existing, state, removedProviders);
 
   writeFileAtomic(`${sandboxPath}/config.json`, JSON.stringify(merged, null, 2) + "\n", { mode: 0o600 });
 

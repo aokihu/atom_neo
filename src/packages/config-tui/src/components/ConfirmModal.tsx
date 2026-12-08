@@ -11,10 +11,11 @@ function maskKey(key: string): string {
   return `${key.slice(0, 6)}***`;
 }
 
-export function ConfirmModal({ state, onSave, onBack }: {
+export function ConfirmModal({ state, onSave, onBack, error }: {
   state: WizardState;
   onSave: () => void;
   onBack: () => void;
+  error?: string;
 }) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
@@ -42,6 +43,7 @@ export function ConfirmModal({ state, onSave, onBack }: {
       hint="Enter save · Esc back"
     >
       <box flexDirection="column">
+        {error ? <text fg={colors.status.error}>{error}</text> : null}
         <text fg={colors.text.secondary}>Configuration summary:</text>
         {entries.length === 0 && <text fg={colors.text.muted}>  (no provider changes)</text>}
         {entries.map(([id, edit]) => (

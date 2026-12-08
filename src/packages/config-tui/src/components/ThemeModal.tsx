@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { THEME_NAMES } from "@atom-neo/shared";
-import { THEMES, SelectableRow, useTheme } from "@atom-neo/tui-kit";
+import { SelectableRow, useTheme } from "@atom-neo/tui-kit";
 import { Modal } from "../modal";
 import { MenuScreen } from "../menu/menu-frame";
 import type { MenuPreview } from "../menu/menu-frame";
 import type { WizardChrome } from "./WizardApp";
+import { MenuEditorList } from "../menu/menu-editor-list";
+import type { EditorPane } from "../menu/menu-editor-list";
+import { getMenuTheme } from "../menu/menu-theme";
 
 const THEME_SET = new Set<string>(THEME_NAMES);
 
 function themePreview(previewName: string, appliedName: string): MenuPreview {
-  const colors = THEMES[previewName as keyof typeof THEMES] ?? THEMES.edex;
+  const { colors } = getMenuTheme(previewName);
   return {
     title: "THEME PREVIEW",
     lines: [
@@ -32,14 +35,38 @@ function themePreview(previewName: string, appliedName: string): MenuPreview {
   };
 }
 
-export function ThemeModal({ theme, chrome, onSubmit, onBack }: {
+export function ThemeModal({ theme, chrome, onSubmit, onBack, pane }: {
   theme: string;
   chrome?: WizardChrome;
   onSubmit: (theme: string) => void;
   onBack: () => void;
+  pane?: EditorPane;
 }) {
   const { colors } = useTheme();
   const [selected, setSelected] = useState(Math.max(0, THEME_NAMES.indexOf(theme as (typeof THEME_NAMES)[number])));
+
+  if (pane) {
+    const name = THEME_NAMES[selected]!;
+    const sample = getMenuTheme(name).colors;
+    const split = pane.width >= 43;
+    const listWidth = split ? Math.min(23, pane.width - 24) : pane.width;
+    return (
+      <box flexDirection={split ? "row" : "column"} minHeight={0} gap={1}>
+        <box width={listWidth} flexDirection="column" flexShrink={0}>
+          <MenuEditorList {...pane} width={listWidth} title="Theme" height={split ? 5 : 4}
+            rows={THEME_NAMES.map(item => item === theme ? `${item} · Current` : item)}
+            selected={selected} onSelectionChange={setSelected} onActivate={index => onSubmit(THEME_NAMES[index]!)} />
+        </box>
+        <box flexDirection="column" flexGrow={1} minWidth={0}>
+          <text fg={colors.text.bright}>Preview: {name}</text>
+          <text fg={colors.text.secondary}>Current: {theme}</text>
+          <text fg={colors.text.secondary} wrapMode="none" truncate><span fg={sample.bg.page}>███</span> background {sample.bg.page}</text>
+          <text fg={colors.text.secondary} wrapMode="none" truncate><span fg={sample.text.primary}>███</span> text {sample.text.primary}</text>
+          <text fg={colors.text.secondary} wrapMode="none" truncate><span fg={sample.accent.brand}>███</span> accent {sample.accent.brand}</text>
+        </box>
+      </box>
+    );
+  }
 
   if (chrome) {
     return (

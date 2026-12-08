@@ -1,6 +1,9 @@
 import { useKeyboard } from "@opentui/react";
-import { describeDecisions } from "../components/DecisionsModal";
+import { DecisionsModal, describeDecisions } from "../components/DecisionsModal";
+import { ProfilesModal } from "../components/ProfilesModal";
+import { ThemeModal } from "../components/ThemeModal";
 import type { WizardAction, WizardMenuKey, WizardUiState } from "../wizard/wizard-reducer";
+import { collectModelIds } from "../wizard-logic";
 import type { WizardState } from "../wizard-logic";
 import { MenuScreen } from "./menu-frame";
 import type { MenuItem, MenuPreview } from "./menu-frame";
@@ -11,11 +14,11 @@ export type MenuKey = (typeof MENU_KEYS)[number];
 export function buildMenuItems(state: WizardState): { label: string; value: MenuKey }[] {
   const providerCount = Object.keys(state.editedProviders).length;
   return [
-    { label: `Providers (${providerCount})`, value: "providers" },
+    { label: `Providers (${providerCount}) ›`, value: "providers" },
     { label: "Model Profiles", value: "profiles" },
     { label: "Decisions", value: "decisions" },
-    { label: `Theme (${state.theme})`, value: "theme" },
-    { label: `Gateway (clients · port ${state.gatewayPort})`, value: "gateway" },
+    { label: "Theme", value: "theme" },
+    { label: "Gateway ›", value: "gateway" },
     { label: "Save", value: "save" },
   ];
 }
@@ -66,9 +69,8 @@ export function describeSelection(key: MenuKey, state: WizardState): string[] {
       return [
         `Port: ${state.gatewayPort}`,
         "",
-        "Manage clients, install/load",
-        "packages, edit credentials,",
-        "register/start, and diagnose.",
+        "Manage clients, browse packages,",
+        "edit credentials, and view diagnostics.",
       ];
     case "save":
       return [
@@ -82,25 +84,42 @@ export function describeSelection(key: MenuKey, state: WizardState): string[] {
   }
 }
 
-export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, onWorkspaceRequested, onBackRequested, notice, error }: {
+function isInline(key: string): key is "profiles" | "decisions" | "theme" {
+  return key === "profiles" || key === "decisions" || key === "theme";
+}
+
+export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspended, selection, onSelectionChange, onSave, onWorkspaceRequested, onBackRequested, notice, error }: {
   ui: WizardUiState;
   dispatch: (action: WizardAction) => void;
   workspace: string;
   gateway: "online" | "offline" | "unknown";
   core: "online" | "offline" | "unknown";
   suspended?: boolean;
+  selection: number;
+  onSelectionChange: (index: number) => void;
+  onSave: () => void;
   onWorkspaceRequested: () => void;
   onBackRequested: () => void;
   notice?: string;
   error?: string;
 }) {
+  const editing = isInline(ui.view.kind);
+  const closePane = () => {
+    if (ui.view.kind === "profiles") dispatch({ type: "profiles-back" });
+    if (ui.view.kind === "decisions") dispatch({ type: "decisions-back" });
+    if (ui.view.kind === "theme") dispatch({ type: "theme-back" });
+  };
   useKeyboard((event) => {
     if (suspended || event.ctrl || event.meta) return;
-    if (event.name.toLowerCase() === "w") onWorkspaceRequested();
+    if (editing && event.name === "left") closePane();
+    if (!editing && event.name.toLowerCase() === "w") onWorkspaceRequested();
   });
 
   const items: MenuItem[] = [
-    ...buildMenuItems(ui.wizard).map(item => ({ key: item.value, label: item.label })),
+    ...buildMenuItems(ui.wizard).map(item => ({
+      key: item.value, label: item.label,
+      detail: item.value === "gateway" ? `Port ${ui.wizard.gatewayPort}` : item.value === "theme" ? ui.wizard.theme : undefined,
+    })),
     { key: "back", label: "‹ Back" },
   ];
 
@@ -109,7 +128,7 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
       return { title: "BACK", lines: ["Return to Home.", "", "Unsaved changes ask for confirmation."] };
     }
     return {
-      title: item.label.replace(/\(.*\)/, "").trim().toUpperCase(),
+      title: item.label.replace(/\(.*\)|›/g, "").trim(),
       lines: describeSelection(item.key as MenuKey, ui.wizard),
     };
   };
@@ -123,12 +142,36 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
       items={items}
       preview={preview}
       suspended={suspended}
+      selectedIndex={editing ? MENU_KEYS.indexOf(ui.view.kind as MenuKey) : selection}
+      onSelectionChange={onSelectionChange}
+      paneFocused={editing}
+      renderPane={(item, width) => {
+        const pane = { focused: editing && !suspended, width };
+        const key = editing ? "edit" : "preview";
+        const { wizard } = ui;
+        if (item.key === "profiles") return (
+          <ProfilesModal key={key} pane={pane} profiles={wizard.profiles} modelIds={collectModelIds(wizard.editedProviders, "llm")}
+            onSubmit={profiles => dispatch({ type: "profiles-submit", profiles })} onBack={closePane} />
+        );
+        if (item.key === "decisions") return (
+          <DecisionsModal key={key} pane={pane} state={wizard} modelIds={collectModelIds(wizard.editedProviders)}
+            onSubmit={settings => dispatch({ type: "decisions-submit", settings })}
+            onProviders={settings => dispatch({ type: "decisions-providers", settings })} onBack={closePane} />
+        );
+        if (item.key === "theme") return (
+          <ThemeModal key={key} pane={pane} theme={wizard.theme}
+            onSubmit={theme => dispatch({ type: "theme-submit", theme })} onBack={closePane} />
+        );
+      }}
+      onEnterPane={key => { if (isInline(key)) dispatch({ type: "menu-select", key }); }}
       onSelect={(key) => {
         if (key === "back") onBackRequested();
+        else if (key === "save") onSave();
         else dispatch({ type: "menu-select", key: key as WizardMenuKey });
       }}
-      onBack={onBackRequested}
-      hint="↑/↓ move · Enter open · W workspace · Esc back"
+      onBack={editing ? closePane : onBackRequested}
+      hint={editing ? ui.view.kind === "theme" ? "↑/↓ preview · Enter apply · Esc menu"
+        : "↑/↓ fields · Enter change · Tab actions · Esc menu" : "↑/↓ move · Enter open · W workspace · Esc back"}
       notice={notice}
       error={error}
     />

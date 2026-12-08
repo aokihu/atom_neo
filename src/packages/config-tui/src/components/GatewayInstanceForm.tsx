@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
 import { FieldInput, SelectableRow, useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
+import { MenuEditorList } from "../menu/menu-editor-list";
+import type { EditorPane } from "../menu/menu-editor-list";
 import {
   SECRET_MASK,
   beginDraft,
@@ -37,6 +40,7 @@ export function GatewayInstanceForm({
   error,
   onSubmit,
   onCancel,
+  pane,
 }: {
   title?: string;
   breadcrumb?: string;
@@ -48,6 +52,7 @@ export function GatewayInstanceForm({
   error?: string;
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
+  pane?: EditorPane;
 }) {
   const { colors } = useTheme();
   const { version } = useMenuChrome();
@@ -59,6 +64,7 @@ export function GatewayInstanceForm({
   const [editing, setEditing] = useState<Editing>(null);
   const entries = Object.entries(fields);
   const configured = new Set(configuredSecrets);
+  const { height } = useTerminalDimensions();
   const editMode = mode === "edit" || (mode === undefined && configured.size > 0);
 
   const clearError = (name: string) => {
@@ -92,107 +98,81 @@ export function GatewayInstanceForm({
     onSubmit(result.values);
   };
 
+  useKeyboard(event => {
+    if (!pane?.focused || event.name !== "escape") return;
+    if (!editing) onCancel();
+    else if (fields[editing.name]?.enum?.length) setEditing(null);
+  });
+
   if (editing) {
-    const name = editing.name;
-    const field = fields[name];
+    const { name } = editing;
+    const field = fields[name]!;
     const current = draft.values[name] ?? "";
-
-    if (field?.secret) {
+    const cancel = () => setEditing(null);
+    const apply = (value: string) => {
+      setDraft(previous => setDraftValue(fields, previous, name, value));
+      clearError(name);
+      cancel();
+    };
+    const label = `${field.label}${field.required ? " *" : ""}`;
+    const options = field.enum;
+    if (options?.length) {
+      if (pane) return (
+        <MenuEditorList {...pane} title={label} rows={options} selected={editing.index}
+          onSelectionChange={index => setEditing({ name, index })}
+          onActivate={index => apply(options[index]!)} />
+      );
       return (
-        <Modal
-          open
-          title={displayTitle}
-          breadcrumb={breadcrumb}
-          headerRight={versionRight}
-          titleTruncate
-          width={64}
-          interactive={false}
-          onClose={() => setEditing(null)}
-          hint="Enter apply · Esc back"
-        >
-          <SecretFieldInput
-            key={name}
-            label={`${field.label}${field.required ? " *" : ""}`}
-            placeholder={configured.has(name)
-              ? "Leave blank to keep the stored secret"
-              : field.required ? "Required" : "(optional)"}
-            error={errors[name]}
-            initialValue={current}
-            onSubmit={(text) => {
-              setDraft((prev) => setDraftValue(fields, prev, name, text));
-              clearError(name);
-              setEditing(null);
-            }}
-            onCancel={() => setEditing(null)}
-          />
+        <Modal open title={`ATOM NEO · ${field.label}`} breadcrumb={breadcrumb} headerRight={versionRight}
+          titleTruncate width={56} onClose={cancel} listLength={options.length} selectedListIndex={editing.index}
+          onListNavigate={index => setEditing({ name, index })} onListActivate={index => apply(options[index]!)}
+          hint="↑/↓ select · Enter choose · Esc back">
+          {options.map((option, index) => (
+            <SelectableRow key={option} selected={index === editing.index} label={option}
+              trailing={option === field.default ? <text fg={colors.text.muted}>  (default)</text> : undefined} />
+          ))}
         </Modal>
       );
     }
+    const input = field.secret ? (
+      <SecretFieldInput key={name} label={label} initialValue={current} error={errors[name]}
+        placeholder={configured.has(name) ? "Leave blank to keep the stored secret" : field.required ? "Required" : "(optional)"}
+        onSubmit={apply} onCancel={cancel} />
+    ) : (
+      <FieldInput key={name} label={label} value={current} placeholder={field.required ? "Required" : "(optional)"}
+        error={errors[name]} onSubmit={apply} onCancel={cancel} />
+    );
 
-    if (field?.enum && field.enum.length > 0) {
-      const options = field.enum;
-      return (
-        <Modal
-          open
-          title={`ATOM NEO · ${field.label}`}
-          breadcrumb={breadcrumb}
-          headerRight={versionRight}
-          titleTruncate
-          width={56}
-          onClose={() => setEditing(null)}
-          listLength={options.length}
-          selectedListIndex={editing.index}
-          onListNavigate={(index) => setEditing({ name, index })}
-          onListActivate={(index) => {
-            setDraft((prev) => setDraftValue(fields, prev, name, options[index]));
-            clearError(name);
-            setEditing(null);
-          }}
-          hint="↑/↓ select · Enter choose · Esc back"
-        >
-          <box flexDirection="column">
-            {options.map((option, index) => (
-              <SelectableRow
-                key={option}
-                selected={index === editing.index}
-                label={option}
-                trailing={option === field.default ? <text fg={colors.text.muted}>  (default)</text> : undefined}
-              />
-            ))}
-          </box>
-        </Modal>
-      );
-    }
+    if (pane) return input;
+    return (
+      <Modal open title={displayTitle} breadcrumb={breadcrumb} headerRight={versionRight} titleTruncate width={64}
+        interactive={false} onClose={cancel} hint="Enter apply · Esc back">
+        {input}
+      </Modal>
+    );
+  }
 
-    if (field) {
-      return (
-        <Modal
-          open
-          title={displayTitle}
-          breadcrumb={breadcrumb}
-          headerRight={versionRight}
-          titleTruncate
-          width={64}
-          interactive={false}
-          onClose={() => setEditing(null)}
-          hint="Enter apply · Esc back"
-        >
-          <FieldInput
-            key={name}
-            label={`${field.label}${field.required ? " *" : ""}`}
-            value={current}
-            placeholder={field.required ? "Required" : "(optional)"}
-            error={errors[name]}
-            onSubmit={(text) => {
-              setDraft((prev) => setDraftValue(fields, prev, name, text));
-              clearError(name);
-              setEditing(null);
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        </Modal>
-      );
-    }
+  if (pane) {
+    const rows = entries.map(([name, field]) => {
+      const value = draft.values[name] ?? "";
+      const detail = field.secret ? (value || configured.has(name) ? "•••••• (configured)" : "Unset") : value || "(not set)";
+      return `${field.label}${field.required ? " *" : ""}: ${detail}`;
+    });
+    return (
+      <>
+        <MenuEditorList {...pane} title={title} rows={[...rows, "Save client", "Cancel"]}
+          height={Math.max(1, Math.min(rows.length + 2, height - 11))}
+          selected={selected} onSelectionChange={setSelected} actionStart={rows.length}
+          onActivate={index => {
+            if (index === rows.length) save();
+            else if (index === rows.length + 1) onCancel();
+            else if (entries[index]) openField(entries[index][0]);
+          }} />
+        <text fg={colors.text.muted}>Reload or restart a registered client to apply.</text>
+        {Object.entries(errors).map(([name, message]) => <text key={name} fg={colors.status.error}>{message}</text>)}
+        {error ? <text fg={colors.status.error}>{error}</text> : null}
+      </>
+    );
   }
 
   return (

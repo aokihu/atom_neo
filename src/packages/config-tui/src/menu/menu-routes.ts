@@ -1,7 +1,6 @@
 export type MenuRoute =
   | { name: "home" }
   | { name: "session" }
-  | { name: "history" }
   | { name: "core-server" }
   | { name: "gateway-real"; back: "home" | "configure" }
   | { name: "configure" }
@@ -13,7 +12,6 @@ export function pageTitleFor(route: MenuRoute): string {
   switch (route.name) {
     case "home": return "Home";
     case "session": return "Session";
-    case "history": return "Session / History";
     case "core-server": return "Session / Core Server";
     case "gateway-real": return "Gateway";
     case "configure": return "Configure";
@@ -42,7 +40,6 @@ export function breadcrumbFor(route: MenuRoute): string | undefined {
   switch (route.name) {
     case "home":
     case "session":
-    case "history":
     case "core-server":
     case "configure":
     case "backup":

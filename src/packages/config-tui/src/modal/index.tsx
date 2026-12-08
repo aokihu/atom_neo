@@ -3,7 +3,7 @@ import type { ModalProps } from "@atom-neo/tui-kit";
 
 /** Config wizard wrapper: keeps the bordered look on the shared Modal. */
 export function Modal(props: ModalProps) {
-  return <SharedModal {...props} chrome="bordered" />;
+  return <SharedModal {...props} chrome={props.chrome ?? "bordered"} />;
 }
 
 export { ModalActionBar } from "@atom-neo/tui-kit";

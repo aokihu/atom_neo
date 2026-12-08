@@ -1,5 +1,5 @@
 import { PROVIDERS } from "@atom-neo/shared";
-import type { ProviderType } from "@atom-neo/shared";
+import type { ProviderPreset, ProviderType } from "@atom-neo/shared";
 import { CONVERSATION_LEVELS, viewOf } from "./wizard-state";
 import type { ProviderEdit, WizardState } from "./wizard-state";
 import { isDecisionEndpoint } from "./wizard-input";
@@ -17,29 +17,25 @@ export function emptyEdit(): ProviderEdit {
 }
 
 /** Start editing an existing provider (snapshot copy) or a known first-run provider. */
-export function beginEdit(state: WizardState, id: string): { state: WizardState; pending: PendingEdit | null } {
-  const existing = state.editedProviders[id];
+export function beginEdit(state: WizardState, id: string, preset = PROVIDERS[id]): { state: WizardState; pending: PendingEdit | null } {
+  const existing = Object.hasOwn(state.editedProviders, id) ? state.editedProviders[id] : undefined;
   if (existing) {
-    const pending: PendingEdit = { id, isNew: false, edit: cloneEdit(existing) };
-    return { state: { ...state, ...viewOf(id, existing) }, pending };
+    const edit = { ...cloneEdit(existing), apiKey: state.envKeys[existing.apiKeyEnv] ?? existing.apiKey };
+    const pending: PendingEdit = { id, isNew: false, edit };
+    return { state: { ...state, ...viewOf(id, edit) }, pending };
   }
-  const info = PROVIDERS[id];
-  if (!info) return { state, pending: null };
-  const edit: ProviderEdit = {
-    ...info,
-    apiKey: state.envKeys[info.apiKeyEnv] ?? "",
-    models: [...info.models],
-    thinking: "disabled",
-  };
-  return {
-    state: { ...state, ...viewOf(id, edit) },
-    pending: { id, isNew: true, edit },
-  };
+  if (!preset) return { state, pending: null };
+  return beginNewProvider(state, id, preset);
 }
 
-/** Start editing a brand-new provider (config mode "Add Provider"). */
-export function beginNewProvider(state: WizardState, id: string): { state: WizardState; pending: PendingEdit } {
-  const edit = emptyEdit();
+/** Start editing a brand-new provider, optionally seeded from a connection preset. */
+export function beginNewProvider(state: WizardState, id: string, preset?: ProviderPreset): { state: WizardState; pending: PendingEdit } {
+  const edit: ProviderEdit = {
+    ...emptyEdit(),
+    ...preset,
+    apiKey: preset ? state.envKeys[preset.apiKeyEnv] ?? "" : "",
+    models: preset ? [...preset.models] : [],
+  };
   return {
     state: { ...state, ...viewOf(id, edit) },
     pending: { id, isNew: true, edit },
@@ -79,10 +75,10 @@ export function finalizeEdit(
   const profiles = { ...state.profiles };
   const prefix = `${pending.id}/`;
   const firstLlm = collectModelIds(editedProviders, "llm")[0];
-  const firstRunProvider = state.mode === "first-run" && Object.keys(state.editedProviders).length === 0;
+  const firstLlmProvider = edit.type !== "jev" && !collectModelIds(state.editedProviders, "llm").length;
   for (const level of CONVERSATION_LEVELS) {
     const selected = profiles[level];
-    const needsModel = firstRunProvider || (selected.startsWith(prefix)
+    const needsModel = firstLlmProvider || (selected.startsWith(prefix)
       && (edit.type === "jev" || !edit.models.includes(selected.slice(prefix.length))));
     if (!needsModel) continue;
     if (!firstLlm) return null;
@@ -102,6 +98,23 @@ export function finalizeEdit(
     profiles,
     envKeys,
   };
+}
+
+export function providerRemovalIssues(state: WizardState, id: string): string[] {
+  const provider = Object.hasOwn(state.editedProviders, id) ? state.editedProviders[id] : undefined;
+  if (!provider) return ["Provider no longer exists."];
+  const levels = [...CONVERSATION_LEVELS, "fast"] as const;
+  const references = levels.filter(level => {
+    const model = state.profiles[level];
+    return typeof model === "string" && model.startsWith(`${id}/`);
+  });
+  const issues: string[] = [];
+  if (references.length) issues.push(`Used by: ${references.join(", ")}. Reassign these models first.`);
+  const remaining = Object.entries(state.editedProviders).some(([otherId, edit]) => (
+    otherId !== id && edit.type !== "jev" && edit.models.length > 0
+  ));
+  if (provider.type !== "jev" && !remaining) issues.push("Keep at least one LLM with a configured model.");
+  return issues;
 }
 
 /** All "provider/model" ids from finalized edits, for the profiles step. */

@@ -10,11 +10,16 @@ import type { DecisionModes, ProviderProtocol, ThinkingMode } from "@atom-neo/sh
 import { initialState, viewOf } from "./wizard-state";
 import type { ProviderEdit, WizardMode, WizardState } from "./wizard-state";
 
-export function readJsonFile(path: string): Record<string, any> | null {
+export function readJsonFile(path: string, strict = false): Record<string, any> | null {
   if (!existsSync(path)) return null;
   try {
-    return JSON.parse(readFileSync(path, "utf-8"));
+    const value = JSON.parse(readFileSync(path, "utf-8"));
+    if (strict && (!value || typeof value !== "object" || Array.isArray(value))) {
+      throw new Error("Expected a JSON object");
+    }
+    return value;
   } catch {
+    if (strict) throw new Error("Invalid config.json");
     return null;
   }
 }

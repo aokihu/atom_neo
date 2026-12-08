@@ -1,13 +1,30 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { GatewayConfiguredDescription, GatewayInstanceActions } from "@atom-neo/config-tui";
+import type { GatewayCatalogActions, GatewayCatalogClient, GatewayConfiguredDescription, GatewayInstanceActions } from "@atom-neo/config-tui";
 import { parseManifest, sandboxPackageRoot } from "@atom-neo/gateway";
 import { listInstances } from "@atom-neo/shared";
 import type { GatewayCommand } from "./cli";
 import { runGatewayCommand } from "./gateway-command";
 
-/** Capture CLI output for the config-tui gateway modal; never includes secrets. */
-export function createGatewayActions(sandbox: string): GatewayInstanceActions {
+const SAMPLE_CLIENTS: GatewayCatalogClient[] = [
+  { id: "telegram-bot", name: "Telegram Bot", version: "0.1.0" },
+  { id: "discord-bot", name: "Discord Bot", version: "0.1.0" },
+  { id: "slack-bot", name: "Slack Bot", version: "0.1.0" },
+];
+
+const fakeCatalog: GatewayCatalogActions = {
+  simulated: true,
+  list: async () => SAMPLE_CLIENTS.map(client => ({ ...client })),
+  install: async (id, version) => {
+    if (!SAMPLE_CLIENTS.some(client => client.id === id && client.version === version)) {
+      throw new Error(`Unknown catalog client: ${id}@${version}`);
+    }
+    return `Simulated install of ${id}@${version}. No package was installed.`;
+  },
+};
+
+/** Bind the catalog and workspace-scoped developer actions to the Gateway UI. */
+export function createGatewayActions(sandbox: string, developerMode = process.env.ATOM_GATEWAY_DEV === "1"): GatewayInstanceActions {
   const run = async (command: GatewayCommand): Promise<string> => {
     const lines: string[] = [];
     try {
@@ -37,9 +54,11 @@ export function createGatewayActions(sandbox: string): GatewayInstanceActions {
   };
 
   return {
-    install: (archive) => run({ action: "install", target: archive, force: false, json: false }),
-    load: (directory, id) => run({ action: "load", target: directory, id, force: false, json: false }),
-    pack: (directory) => run({ action: "pack", target: directory, force: false, json: false }),
+    catalog: fakeCatalog,
+    developer: developerMode ? {
+      load: (directory, id) => run({ action: "load", target: directory, id, force: false, json: false }),
+      pack: (directory) => run({ action: "pack", target: directory, force: false, json: false }),
+    } : undefined,
     describe,
   };
 }

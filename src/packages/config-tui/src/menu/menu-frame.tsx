@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { stringWidth } from "@atom-neo/shared";
 import { FieldInput, Modal, Spinner, useTerminalIntegration, useTheme } from "@atom-neo/tui-kit";
-import type { ModalAction } from "@atom-neo/tui-kit";
+import type { ModalAction, ModalProps } from "@atom-neo/tui-kit";
 import { SecretFieldInput } from "../components/SecretFieldInput";
 import { MenuScroll } from "./menu-scroll";
 import { MenuSelect } from "./menu-select";
 
 const MENU_WIDTH = 96;
+const MENU_HEIGHT = 20;
+export const MENU_READER_HEIGHT = 28;
 const ELLIPSIS = "…";
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -77,10 +79,10 @@ export type MenuPreview = {
 const SPLIT_MIN_WIDTH = 80;
 const NAV_WIDTH = 34;
 
-function defaultPreview(item: MenuItem, hint: string): MenuPreview {
+function defaultPreview(item: MenuItem): MenuPreview {
   return {
-    title: item.label.replace(/[›‹]\s*/g, "").trim().toUpperCase(),
-    lines: [item.detail ?? "", "", hint],
+    title: item.label.replace(/[›‹]\s*/g, "").trim(),
+    lines: item.detail ? [item.detail] : [],
   };
 }
 
@@ -101,65 +103,86 @@ function MenuPreviewPane({ preview, width }: { preview: MenuPreview; width: numb
   );
 }
 
-type MenuChrome = { version?: string; breadcrumb?: string };
+type MenuChrome = { version?: string; breadcrumb?: string; workspace?: string };
 const MenuChromeContext = createContext<MenuChrome>({});
 
-export type MenuSelection = {
-  selected: number;
-  item?: MenuItem;
-  select: (index: number) => void;
-  activate: (index: number) => void;
-};
-const MenuSelectionContext = createContext<MenuSelection | undefined>(undefined);
-
-/** Lets dashboard cards mirror and drive the MenuScreen selection. */
-export function useMenuSelection(): MenuSelection | undefined {
-  return useContext(MenuSelectionContext);
-}
-
-export function MenuChromeProvider({ version, breadcrumb, children }: MenuChrome & { children: ReactNode }) {
-  return <MenuChromeContext.Provider value={{ version, breadcrumb }}>{children}</MenuChromeContext.Provider>;
+export function MenuChromeProvider({ version, breadcrumb, workspace, children }: MenuChrome & { children: ReactNode }) {
+  return <MenuChromeContext.Provider value={{ version, breadcrumb, workspace }}>{children}</MenuChromeContext.Provider>;
 }
 
 export function useMenuChrome(): MenuChrome {
   return useContext(MenuChromeContext);
 }
 
-export function MenuStatus({ workspace, gateway, core, breadcrumb }: {
-  workspace: string;
-  gateway: "online" | "offline" | "unknown";
-  core: "online" | "offline" | "unknown";
-  breadcrumb?: string;
-}) {
-  const { colors } = useTheme();
-  const { width } = useTerminalDimensions();
-  const { breadcrumb: inheritedBreadcrumb } = useContext(MenuChromeContext);
-  const crumbText = breadcrumb ?? inheritedBreadcrumb;
+export type ServiceState = "online" | "offline" | "unknown";
 
-  const status = (value: string) => value === "online" ? colors.status.success : value === "offline" ? colors.status.warning : colors.text.muted;
-  const contentWidth = menuContentWidth(width);
-  const prefix = "workspace: ";
-  const pathWidth = Math.max(1, contentWidth - stringWidth(prefix));
-  const shown = truncateMiddle(workspace, pathWidth);
-  const crumb = crumbText ? truncateByWidth(crumbText, contentWidth) : undefined;
+export function ServiceStatus({ gateway, core }: { gateway?: ServiceState; core?: ServiceState }) {
+  const { colors } = useTheme();
+  const status = (value: ServiceState) => value === "online"
+    ? colors.status.success : value === "offline" ? colors.status.warning : colors.text.muted;
   return (
-    <box flexDirection="column" marginBottom={1} flexShrink={0}>
-      {crumb ? <text fg={colors.text.muted} wrapMode="none" truncate>{crumb}</text> : null}
-      <text fg={colors.text.muted} wrapMode="none" truncate>{`${prefix}${shown}`}</text>
-      <box flexDirection="row" gap={2} flexShrink={0}>
-        <text fg={status(gateway)} flexShrink={0}>Gateway: {gateway}</text>
-        <text fg={status(core)} flexShrink={0}>Core: {core}</text>
-      </box>
+    <box flexDirection="row" gap={2} flexShrink={0}>
+      {gateway ? <text fg={colors.text.secondary} wrapMode="none">Gateway: <span fg={status(gateway)}>{gateway}</span></text> : null}
+      {core ? <text fg={colors.text.secondary} wrapMode="none">Core: <span fg={status(core)}>{core}</span></text> : null}
     </box>
   );
 }
 
-/** Shared OpenTUI menu surface: frame, status header, list and keyboard navigation. */
-export function MenuScreen({ title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint, error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, renderList = true, showPreview = true, brandTitle = true, panelHeight, children }: {
+export function MenuPage({ title, workspace, breadcrumb, hint, children, height = MENU_HEIGHT, ...props }: Omit<ModalProps, "open"> & {
+  title: string;
+  workspace?: string;
+}) {
+  const { colors } = useTheme();
+  const { version, breadcrumb: inherited, workspace: currentWorkspace } = useMenuChrome();
+  const { width } = useTerminalDimensions();
+  const columns = menuContentWidth(width);
+  const versionText = version ? `v${version}` : "";
+  const available = columns - (versionText ? stringWidth(versionText) + 1 : 0);
+  const fullTitle = `ATOM NEO / ${title}`;
+  const shortTitle = `ATOM NEO / ${title.split(" / ").at(-1)}`;
+  const context = breadcrumb ?? inherited;
+  const path = workspace ?? currentWorkspace;
+  const commands = hint?.split(" · ") ?? [];
+  while (commands.length > 2 && stringWidth(commands.join(" · ")) > columns) commands.splice(-2, 1);
+
+  return (
+    <Modal
+      {...props}
+      open
+      chrome="page"
+      title={truncateByWidth(stringWidth(fullTitle) <= available ? fullTitle : shortTitle, available)}
+      headerRight={version ? <text fg={colors.text.muted}>{versionText}</text> : undefined}
+      titleTruncate
+      width={MENU_WIDTH}
+      height={height}
+      titlePadding={0}
+      contentPaddingX={0}
+      hint={hint && truncateMiddle(commands.join(" · "), columns)}
+      hintTruncate
+    >
+      {context ? <text fg={colors.text.muted} wrapMode="none" flexShrink={0}>{truncateByWidth(context, columns)}</text> : null}
+      {path !== undefined ? (
+        <text fg={colors.text.secondary} wrapMode="none" flexShrink={0}>
+          {`workspace: ${truncateMiddle(path, columns - stringWidth("workspace: "))}`}
+        </text>
+      ) : null}
+      <box height={1} flexShrink={0} border={["bottom"]} borderColor={colors.border.default} />
+      {children}
+    </Modal>
+  );
+}
+
+/** Shared page with one active keyboard pane and a responsive navigation column. */
+export function MenuScreen({
+  title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint,
+  error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, selectedIndex,
+  paneFocused = false, renderPane, onEnterPane, mouseNavigation = false, statusInPane = false,
+  height: pageHeight = MENU_HEIGHT, navTitle, children,
+}: {
   title: string;
   workspace: string;
-  gateway: "online" | "offline" | "unknown";
-  core: "online" | "offline" | "unknown";
+  gateway?: ServiceState;
+  core?: ServiceState;
   items: MenuItem[];
   onSelect: (key: string) => void;
   onBack: () => void;
@@ -168,150 +191,114 @@ export function MenuScreen({ title, workspace, gateway, core, items, onSelect, o
   hint: string;
   error?: string;
   notice?: string;
-  /** Keep the list visible but release all keyboard handling to an overlay. */
   suspended?: boolean;
   preview?: (item: MenuItem) => MenuPreview;
   breadcrumb?: string;
   initialSelection?: number;
-  /** Hide the native Select when another surface (Home cards) owns navigation. */
-  renderList?: boolean;
-  /** Hide the right preview pane independently of the list. */
-  showPreview?: boolean;
-  /** Prefix the window title with ATOM NEO; disable when the page owns the brand. */
-  brandTitle?: boolean;
-  /** Optional taller shell for pages whose cards need extra vertical room. */
-  panelHeight?: number;
+  selectedIndex?: number;
+  paneFocused?: boolean;
+  renderPane?: (item: MenuItem, width: number) => ReactNode;
+  onEnterPane?: (key: string) => void;
+  mouseNavigation?: boolean;
+  statusInPane?: boolean;
+  height?: number;
+  navTitle?: string;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
-  const { version } = useContext(MenuChromeContext);
-  const { width, height: screenHeight } = useTerminalDimensions();
-  // Keep the 24-row shell; only shrink below 26 rows. If the Modal's default
-  // 1/3 anchor would push the shell off-screen, pin it to the top instead.
-  const menuHeight = panelHeight ?? Math.min(24, Math.max(16, screenHeight - 2));
-  const menuPlacement = screenHeight - Math.floor(screenHeight / 3) < menuHeight ? "top" : "center";
-  const contentWidth = menuContentWidth(width);
-  const versionText = version ? `v${version}` : "";
-  const titleMax = Math.max(1, contentWidth - (versionText ? stringWidth(versionText) + 1 : 0));
-  const titleText = truncateByWidth(brandTitle ? `ATOM NEO · ${title}` : title, titleMax);
+  const { width, height } = useTerminalDimensions();
   const [selected, setSelected] = useState(initialSelection);
-  const bounded = items.length === 0 ? 0 : Math.min(selected, items.length - 1);
+  const bounded = Math.max(0, Math.min(selectedIndex ?? selected, items.length - 1));
   const split = width >= SPLIT_MIN_WIDTH;
-  const showInlineDetail = width >= 64 && !split;
+  const contentWidth = menuContentWidth(width);
   const selectedItem = items[bounded];
-  const previewWidth = Math.max(12, contentWidth - NAV_WIDTH - 3);
-  const selectedPreview = selectedItem
-    ? preview?.(selectedItem) ?? defaultPreview(selectedItem, hint)
-    : undefined;
-  const selectWidth = split ? NAV_WIDTH - 2 : Math.max(8, contentWidth - 2);
-  const selectHeight = split
-    ? Math.min(10, Math.max(1, items.length))
-    : Math.min(Math.max(1, items.length), Math.max(4, menuHeight - 8));
-  const textWidth = selectWidth - (items.length > selectHeight ? 4 : 3);
-  const labelMax = Math.max(4, textWidth);
-  // Select descriptions render on a second line; keep the existing one-line
-  // single-column contract by folding detail into the truncated label.
+  const previewWidth = split ? contentWidth - NAV_WIDTH - 3 : contentWidth;
+  const selectedPreview = selectedItem ? preview?.(selectedItem) ?? defaultPreview(selectedItem) : undefined;
+  const selectWidth = split ? NAV_WIDTH - 2 : contentWidth;
+  const navRows = Math.min(pageHeight, height - 2) - (navTitle ? 11 : 10);
+  const selectHeight = Math.max(1, Math.min(items.length, navRows));
+  const labelMax = Math.max(1, selectWidth - 4);
   const selectOptions = items.map(item => ({
     key: item.key,
     label: truncateByWidth(
-      showInlineDetail && item.detail?.trim() ? `${item.label} · ${item.detail}` : item.label,
+      width >= 64 && !split && item.detail?.trim() ? `${item.label} · ${item.detail}` : item.label,
       labelMax,
     ),
   }));
-  const activate = (index: number) => {
-    const item = items[index];
-    if (item) onSelect(item.key);
-  };
-  const selection: MenuSelection = {
-    selected: bounded,
-    item: selectedItem,
-    select: setSelected,
-    activate,
+  const leftActive = !suspended && !paneFocused;
+  const useMouseRows = mouseNavigation && split && items.length <= selectHeight;
+  const customPane = selectedItem && renderPane?.(selectedItem, previewWidth);
+
+  const select = (index: number) => {
+    setSelected(index);
+    onSelectionChange?.(index);
   };
 
-  useEffect(() => {
-    setSelected(initialSelection);
-  }, [title, initialSelection]);
+  useEffect(() => { setSelected(initialSelection); }, [title, initialSelection]);
 
-  useEffect(() => {
-    onSelectionChange?.(bounded);
-  }, [bounded, onSelectionChange]);
-
-  useKeyboard((event) => {
-    if (!suspended && event.name === "delete" && onDelete) onDelete();
+  useKeyboard(event => {
+    if (suspended || event.ctrl || event.meta) return;
+    if (event.name === "delete") onDelete?.();
+    if (!leftActive || !selectedItem) return;
+    if (event.name === "right") onEnterPane?.(selectedItem.key);
+    if (!useMouseRows) return;
+    if (event.name === "up" || event.name === "down") {
+      const delta = event.name === "up" ? -1 : 1;
+      select((bounded + delta + items.length) % items.length);
+    } else if (event.name === "return" || event.name === "enter") {
+      onSelect(selectedItem.key);
+    }
   });
 
   return (
-    <MenuSelectionContext.Provider value={selection}>
-    <Modal
-      open
-      title={titleText}
-      headerRight={version ? <text fg={colors.text.muted} wrapMode="none">{versionText}</text> : undefined}
-      titleTruncate
-      width={MENU_WIDTH}
-      height={menuHeight}
-      placement={menuPlacement}
-      titlePadding={0}
-      contentPaddingX={0}
-      interactive={!suspended}
-      onClose={onBack}
-      hint={truncateByWidth(hint, contentWidth)}
-    >
-      <box flexDirection="column" flexGrow={1} height="100%" minHeight={0}>
-        <MenuStatus workspace={workspace} gateway={gateway} core={core} breadcrumb={breadcrumb} />
-        {error ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.error}>{error}</text></box> : null}
-        {notice ? <box marginBottom={1} flexShrink={0}><text fg={colors.status.success}>{notice}</text></box> : null}
-        {children}
-        {split && (renderList || showPreview) ? (
-          <box flexDirection="row" flexGrow={1} minHeight={0} alignItems="stretch">
-            {renderList ? (
-              <box width={NAV_WIDTH} flexDirection="column">
-                <MenuSelect
-                  options={selectOptions}
-                  selected={bounded}
-                  onSelectionChange={(index) => setSelected(index)}
-                  onActivate={activate}
-                  height={selectHeight}
-                  width={selectWidth}
-                  focused={!suspended}
-                  showDescription={false}
-                />
-              </box>
-            ) : null}
-            {showPreview ? (
+    <MenuPage title={title} workspace={workspace} breadcrumb={breadcrumb} height={pageHeight}
+      interactive={!suspended} onClose={onBack} hint={hint}>
+      {!statusInPane || !split ? <ServiceStatus gateway={gateway} core={core} /> : null}
+      {error ? <text fg={colors.status.error} wrapMode="word" flexShrink={0}>{error}</text> : null}
+      {notice ? <text fg={colors.status.success} wrapMode="none" truncate flexShrink={0}>{notice}</text> : null}
+      {children}
+      <box flexDirection={split ? "row" : "column"} marginTop={1} flexGrow={1} minHeight={0} overflow="hidden">
+        {split || !paneFocused ? (
+          <box width={split ? NAV_WIDTH : "100%"} flexShrink={split ? 0 : 1} flexDirection="column" minHeight={0}>
+            {navTitle ? <text fg={colors.text.bright} flexShrink={0}>{navTitle}</text> : null}
+            {useMouseRows ? selectOptions.map((item, index) => (
               <box
-                flexGrow={1}
-                flexDirection="column"
-                alignSelf="stretch"
-                minHeight={0}
-                border={["left"]}
-                borderStyle="single"
-                borderColor={colors.border.default}
-                paddingLeft={2}
+                key={item.key}
+                height={1}
+                width={selectWidth}
+                backgroundColor={index === bounded ? colors.decoration.subtle : undefined}
+                onMouseOver={() => { if (leftActive && index !== bounded) select(index); }}
+                onMouseDown={() => { if (leftActive) onSelect(item.key); }}
               >
-                <MenuScroll flexGrow={1}>
-                  {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
-                </MenuScroll>
+                <text fg={index === bounded && leftActive ? colors.accent.brand : colors.text.primary}>
+                  {`${index === bounded && leftActive ? "▌" : " "} ${item.label}`}
+                </text>
               </box>
-            ) : null}
+            )) : (
+              <MenuSelect options={selectOptions} selected={bounded} onSelectionChange={select}
+                onActivate={(_index, item) => onSelect(item.key)} height={selectHeight}
+                width={selectWidth} focused={leftActive} showDescription={false} />
+            )}
           </box>
-        ) : renderList ? (
-          <box flexDirection="column">
-            <MenuSelect
-              options={selectOptions}
-              selected={bounded}
-              onSelectionChange={(index) => setSelected(index)}
-              onActivate={activate}
-              height={selectHeight}
-              width={selectWidth}
-              focused={!suspended}
-              showDescription={false}
-            />
+        ) : null}
+        {split || paneFocused ? (
+          <box flexGrow={1} flexDirection="column" minWidth={0} minHeight={0}
+            border={split ? ["left"] : undefined} borderColor={split ? colors.border.default : undefined} paddingLeft={split ? 2 : 0}>
+            {customPane ?? (
+              <MenuScroll flexGrow={1}>
+                {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
+                {statusInPane && split ? (
+                  <box marginTop={2} flexDirection="column">
+                    <text fg={colors.text.bright}>Service status</text>
+                    <ServiceStatus gateway={gateway} core={core} />
+                  </box>
+                ) : null}
+              </MenuScroll>
+            )}
           </box>
         ) : null}
       </box>
-    </Modal>
-    </MenuSelectionContext.Provider>
+    </MenuPage>
   );
 }
 
@@ -326,20 +313,8 @@ export function MenuPrompt({ title, label, value, placeholder, error, busyLabel,
   onCancel: () => void;
   hint: string;
 }) {
-  const { colors } = useTheme();
-  const { version, breadcrumb } = useMenuChrome();
   return (
-    <Modal
-      open
-      title={`ATOM NEO · ${title}`}
-      breadcrumb={breadcrumb}
-      headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
-      titleTruncate
-      width={72}
-      interactive={false}
-      onClose={onCancel}
-      hint={hint}
-    >
+    <MenuPage title={title} interactive={false} hint={hint}>
       <FieldInput
         label={label}
         value={value}
@@ -349,7 +324,7 @@ export function MenuPrompt({ title, label, value, placeholder, error, busyLabel,
         onCancel={onCancel}
       />
       {busyLabel ? <box marginTop={1}><Spinner label={busyLabel} /></box> : null}
-    </Modal>
+    </MenuPage>
   );
 }
 
@@ -363,20 +338,8 @@ export function MenuSecretPrompt({ title, label, placeholder, error, busyLabel, 
   onCancel: () => void;
   hint: string;
 }) {
-  const { colors } = useTheme();
-  const { version, breadcrumb } = useMenuChrome();
   return (
-    <Modal
-      open
-      title={`ATOM NEO · ${title}`}
-      breadcrumb={breadcrumb}
-      headerRight={version ? <text fg={colors.text.muted}>v{version}</text> : undefined}
-      titleTruncate
-      width={72}
-      interactive={false}
-      onClose={onCancel}
-      hint={hint}
-    >
+    <MenuPage title={title} interactive={false} hint={hint}>
       <SecretFieldInput
         label={label}
         placeholder={placeholder}
@@ -385,7 +348,7 @@ export function MenuSecretPrompt({ title, label, placeholder, error, busyLabel, 
         onCancel={onCancel}
       />
       {busyLabel ? <box marginTop={1}><Spinner label={busyLabel} /></box> : null}
-    </Modal>
+    </MenuPage>
   );
 }
 

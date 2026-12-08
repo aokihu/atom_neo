@@ -62,10 +62,24 @@ export type GatewayConfiguredDescription = {
   platform?: string;
 };
 
+export type GatewayCatalogClient = {
+  id: string;
+  name: string;
+  version: string;
+};
+
+export type GatewayCatalogActions = {
+  simulated?: boolean;
+  list: () => Promise<GatewayCatalogClient[]>;
+  install: (id: string, version: string) => Promise<string>;
+};
+
 export type GatewayInstanceActions = {
-  install: (archive: string) => Promise<string>;
-  load: (directory: string, id?: string) => Promise<string>;
-  pack: (directory: string) => Promise<string>;
+  catalog?: GatewayCatalogActions;
+  developer?: {
+    load: (directory: string, id?: string) => Promise<string>;
+    pack: (directory: string) => Promise<string>;
+  };
   describe?: (id: string) => Promise<GatewayConfiguredDescription>;
 };
 

@@ -2,14 +2,14 @@ import { useEffect, useReducer, useState } from "react";
 import { ThemeProvider } from "@atom-neo/tui-kit";
 import type { ModelEdit } from "./ModelsModal";
 import type { GatewayInstanceActions } from "../gateway-status";
-import { buildConfigDiff } from "../menu/config-diff";
 import { MenuDiffConfirm } from "../menu/menu-diff";
-import { buildConfigUpdate, commit, finalizeEdit, hasUnsavedChanges, readEnvKeys, readJsonFile } from "../wizard-logic";
-import type { WizardMode, WizardState } from "../wizard-logic";
+import { finalizeEdit } from "../wizard-logic";
+import type { WizardMode } from "../wizard-logic";
 import { allowDecisionProviders, createWizardUiState, resolveView, wizardReducer } from "../wizard/wizard-reducer";
 import type { WizardInitialView } from "../wizard/wizard-reducer";
 import { WizardBackground, WizardQuitConfirm } from "../wizard/wizard-overlays";
 import { WizardProviderViews, WizardSettingsViews } from "../wizard/WizardViews";
+import { useWizardSave } from "../wizard/use-wizard-save";
 import { ConfigureView } from "../menu/configure-view";
 
 export type WizardChrome = {
@@ -23,19 +23,6 @@ export type WizardChrome = {
   error?: string;
 };
 
-function prepareSave(sandboxPath: string, wizard: WizardState): { diff: string; existing: Record<string, any> } | undefined {
-  const existing = readJsonFile(`${sandboxPath}/config.json`) ?? {};
-  const envBeforeKeys = Object.keys(readEnvKeys(`${sandboxPath}/.env`));
-  const envAfterKeys = [...new Set([...envBeforeKeys, ...Object.keys(wizard.envKeys)])];
-  const diff = buildConfigDiff({
-    before: existing,
-    after: buildConfigUpdate(existing, wizard),
-    envBeforeKeys,
-    envAfterKeys,
-  });
-  return diff ? { diff, existing } : undefined;
-}
-
 export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onComplete, onAbort, chrome }: {
   sandboxPath: string;
   mode: WizardMode;
@@ -46,14 +33,13 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
   chrome?: WizardChrome;
 }) {
   const [ui, dispatch] = useReducer(wizardReducer, undefined, () => createWizardUiState(mode, sandboxPath, initialView));
-  const [pendingSave, setPendingSave] = useState<{ diff: string; existing: Record<string, any> }>();
-  const [baseline, setBaseline] = useState(ui.wizard);
+  const [selection, setSelection] = useState(0);
   const { wizard, pending } = ui;
   const view = resolveView(ui);
   const allowJev = allowDecisionProviders(ui);
-  const dirty = hasUnsavedChanges(wizard, baseline);
+  const save = useWizardSave(sandboxPath, wizard, () => dispatch({ type: "confirm-back" }), onComplete);
   const requestConfigureBack = () => {
-    if (mode === "config" && !dirty) {
+    if (mode === "config" && !save.dirty) {
       onAbort();
       return;
     }
@@ -66,25 +52,8 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
     return true;
   };
 
-  const finishSave = (snapshot?: Record<string, any>) => {
-    commit(sandboxPath, wizard, snapshot);
-    setBaseline(wizard);
-    dispatch({ type: "confirm-back" });
-    onComplete();
-  };
-
-  const save = () => {
-    if (mode === "config") {
-      const pending = prepareSave(sandboxPath, wizard);
-      if (pending) {
-        setPendingSave(pending);
-        return;
-      }
-    }
-    finishSave();
-  };
-
   const embedded = mode === "config" && chrome !== undefined;
+  const configureVisible = view && ["menu", "confirm", "profiles", "decisions", "theme"].includes(view.kind);
   const views = { view, wizard, pending, allowJev, dispatch, chrome };
 
   useEffect(() => {
@@ -94,42 +63,41 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
   const content = (
     <>
       {!embedded ? <WizardBackground /> : null}
-      {embedded && chrome && (view?.kind === "menu" || view?.kind === "confirm") ? (
+      {embedded && chrome && configureVisible ? (
         <ConfigureView
           ui={ui}
           dispatch={dispatch}
           workspace={chrome.workspace}
           gateway={chrome.gateway}
           core={chrome.core}
-          suspended={chrome.suspended || view?.kind !== "menu" || Boolean(pendingSave)}
+          suspended={chrome.suspended || Boolean(save.diff)}
+          selection={selection}
+          onSelectionChange={setSelection}
+          onSave={save.save}
           onWorkspaceRequested={chrome.onWorkspaceRequested}
           onBackRequested={requestConfigureBack}
           notice={chrome.notice}
-          error={chrome.error}
+          error={save.error || chrome.error}
         />
       ) : null}
       <WizardProviderViews {...views} onModelsSubmit={submitModels} />
-      {pendingSave ? (
+      {save.diff ? (
         <MenuDiffConfirm
-          title="SAVE"
-          diff={pendingSave.diff}
+          title="Configure"
+          workspace={sandboxPath}
+          error={save.error}
+          diff={save.diff}
           confirmLabel="Save"
-          onConfirm={() => {
-            const snapshot = pendingSave.existing;
-            setPendingSave(undefined);
-            finishSave(snapshot);
-          }}
-          onCancel={() => {
-            setPendingSave(undefined);
-            dispatch({ type: "confirm-back" });
-          }}
+          onConfirm={save.confirm}
+          onCancel={save.cancel}
         />
       ) : (
         <WizardSettingsViews
           {...views}
           sandboxPath={sandboxPath}
           gatewayActions={gatewayActions}
-          onSave={save}
+          onSave={save.save}
+          error={save.error}
           chrome={chrome}
         />
       )}

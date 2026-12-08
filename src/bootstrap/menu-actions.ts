@@ -1,7 +1,7 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { MenuActions, SessionSummary } from "@atom-neo/config-tui";
-import { parseEnvKeys, writeFileAtomic } from "@atom-neo/shared";
+import { parseEnvKeys } from "@atom-neo/shared";
 import { applyImport, exportBackup as runExport, inspectBackupArchive, planImport, validateBackupPassword } from "./backup";
 import type { ImportPlan } from "./backup";
 import { createGatewayActions } from "./gateway-actions";
@@ -188,26 +188,6 @@ export function createMenuActions(sandbox: string, corePort = 3100): MenuActions
       }
     },
     inspectBackup: async (archive) => ({ encrypted: inspectBackupArchive(archive).encrypted }),
-    setGatewayPort: (port) => {
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error("Port must be an integer between 1 and 65535");
-      }
-      const path = join(workspace, "config.json");
-      let raw: unknown = {};
-      if (existsSync(path)) {
-        try {
-          raw = JSON.parse(readFileSync(path, "utf8"));
-        } catch (error) {
-          throw new Error(`Invalid config.json: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-      const config = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-      const gateway = config.gateway !== null && typeof config.gateway === "object" && !Array.isArray(config.gateway)
-        ? config.gateway as Record<string, unknown>
-        : {};
-      writeFileAtomic(path, `${JSON.stringify({ ...config, gateway: { ...gateway, port } }, null, 2)}\n`, { mode: 0o600 });
-      actions.gatewayPort = port;
-    },
   };
   return actions;
 }

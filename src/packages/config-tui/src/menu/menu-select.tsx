@@ -49,12 +49,14 @@ export function MenuSelect({
     <select
       width={width}
       height={Math.max(1, height)}
+      flexShrink={1}
+      minHeight={1}
       focused={focused}
       options={selectOptions}
       selectedIndex={bounded}
       showDescription={showDescription}
       showScrollIndicator
-      showSelectionIndicator
+      showSelectionIndicator={focused}
       wrapSelection
       fastScrollStep={5}
       backgroundColor="transparent"
@@ -62,7 +64,7 @@ export function MenuSelect({
       textColor={colors.text.primary}
       focusedTextColor={colors.text.bright}
       selectedBackgroundColor={colors.decoration.subtle}
-      selectedTextColor={colors.accent.brand}
+      selectedTextColor={focused ? colors.accent.brand : colors.text.primary}
       descriptionColor={colors.text.muted}
       selectedDescriptionColor={colors.text.secondary}
       onChange={(index) => {

@@ -62,14 +62,18 @@ function startServer(handler: (request: Request) => Response | Promise<Response>
   return server;
 }
 
-async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActions, options: {
+const exampleCatalog = {
+  list: async () => [{ id: "sample", name: "Sample Client", version: "1.0.0" }],
+  install: async () => "installed",
+};
+
+async function mountModal(sandbox: string, gatewayActions: GatewayInstanceActions = { catalog: exampleCatalog }, options: {
   onWorkspaceRequested?: () => void;
 } = {}) {
   const reactEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   reactEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
   const setup = await createTestRenderer({ width: 110, height: 40 });
   const root = createRoot(setup.renderer);
-  const submitted: number[] = [];
   let backs = 0;
 
   await act(async () => root.render(
@@ -79,7 +83,6 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
         port={3100}
         gatewayActions={gatewayActions}
         onWorkspaceRequested={options.onWorkspaceRequested}
-        onSubmit={(port) => submitted.push(port)}
         onBack={() => { backs += 1; }}
       />
     </ThemeProvider>,
@@ -120,21 +123,25 @@ async function mountModal(sandbox: string, gatewayActions?: GatewayInstanceActio
     type,
     settle,
     frame: setup.captureCharFrame,
-    submitted,
     backs: () => backs,
   };
 }
 
-test("offline sandbox shows OFFLINE plus install/load/pack entry points", async () => {
+test("normal mode shows catalog installation and explains how to enable developer tools", async () => {
   const { dir } = makeSandbox();
   const modal = await mountModal(dir);
 
   const frame = modal.frame();
-  expect(frame).toContain("GATEWAY CLIENTS");
+  expect(frame).toContain("Gateway Clients");
   expect(frame).toContain("OFFLINE — config-only entries remain editable");
   expect(frame).toContain("Install client package");
-  expect(frame).toContain("Load client directory");
-  expect(frame).toContain("Pack client directory (developer)");
+  expect(frame).toContain("Load client directory · Dev");
+  expect(frame).toContain("Export client package · Dev");
+  await modal.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  expect(modal.frame()).toContain("ATOM_GATEWAY_DEV=1 atom menu");
+  await modal.press("RETURN", "ESCAPE", "ARROW_DOWN", "RETURN");
+  expect(modal.frame()).toContain("ATOM_GATEWAY_DEV=1 atom menu");
+  expect(modal.frame()).not.toContain("Client directory to export");
 });
 
 test("admin errors show the failure without claiming the Gateway is offline", async () => {
@@ -167,17 +174,17 @@ test("lists supervisor source/state/platform and shows reload failures", async (
 
   const modal = await mountModal(dir);
   expect(modal.frame()).toContain("alpha");
-  expect(modal.frame()).toContain("running · darwin-arm64 · :7001");
+  expect(modal.frame()).toContain("running · darwin-arm64 · port 7001");
   expect(modal.frame()).toContain("bot@1.2.3");
   expect(modal.frame()).toContain("check failed");
   expect(modal.frame()).not.toContain("bot-token");
 
   await modal.press("RETURN");
-  expect(modal.frame()).toContain("INSTANCE · alpha");
+  expect(modal.frame()).toContain("alpha");
   expect(modal.frame()).toContain("Reload");
   expect(modal.frame()).toContain("Check platform credentials");
   expect(modal.frame()).toContain("Edit configuration");
-  expect(modal.frame()).not.toContain("Pack directory (developer)");
+  expect(modal.frame()).not.toContain("Client directory to export");
 
   await modal.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await modal.settle();
@@ -214,7 +221,7 @@ test("check and logs keep local events, client checks, and delivery stages disti
   await modal.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await modal.settle();
 
-  expect(modal.frame()).toContain("CLIENT CHECK · alpha");
+  expect(modal.frame()).toContain("Gateway Clients / Client check");
   expect(modal.frame()).toContain("Client check: ok");
   expect(modal.frame()).toContain("telegram-api");
   expect(modal.frame()).toContain("process");
@@ -226,7 +233,7 @@ test("check and logs keep local events, client checks, and delivery stages disti
   await modal.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await modal.settle();
 
-  expect(modal.frame()).toContain("DIAGNOSTICS · alpha");
+  expect(modal.frame()).toContain("Gateway Clients / Diagnostics");
   expect(modal.frame()).toContain("delivery: retrying delivery");
   expect(diagnosticsReads).toBe(2);
 });
@@ -294,9 +301,9 @@ test("W fires from clients but not while an action is busy or inside a form", as
   await act(async () => { release(); });
   await modal.settle();
 
-  await modal.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await modal.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await modal.settle();
-  expect(modal.frame()).toContain("GATEWAY PORT");
+  expect(modal.frame()).toContain("Sample Client · 1.0.0");
   await modal.press("w");
   expect(requested).toBe(2);
 });
@@ -333,9 +340,43 @@ test("diagnostics screen redacts token, URL userinfo and query secrets", async (
   }
 });
 
-test("install, load with an optional id, and pack hand off to the CLI actions", async () => {
+test("catalog installation retries loading and passes the selected client version", async () => {
   const { dir } = makeSandbox();
-  const installed: string[] = [];
+  const installed: Array<[string, string]> = [];
+  let requests = 0;
+  const modal = await mountModal(dir, {
+    catalog: {
+      simulated: true,
+      list: async () => {
+        if (++requests === 1) throw new Error("Catalog unavailable");
+        return [
+          { id: "sample", name: "Sample Client", version: "1.0.0" },
+          { id: "example", name: "Example Client", version: "2.0.0" },
+        ];
+      },
+      install: async (id, version) => {
+        installed.push([id, version]);
+        return `Simulated install of ${id}@${version}`;
+      },
+    },
+  });
+
+  await modal.press("ARROW_DOWN", "RETURN");
+  await modal.settle();
+  expect(modal.frame()).toContain("Mock catalog");
+  expect(modal.frame()).toContain("Catalog unavailable");
+  expect(modal.frame()).not.toContain("Archive path");
+  await modal.press("RETURN");
+  await modal.settle();
+  expect(modal.frame()).toContain("Example Client · 2.0.0");
+  await modal.press("ARROW_DOWN", "RETURN");
+  await modal.settle();
+  expect(installed).toEqual([["example", "2.0.0"]]);
+  expect(modal.frame()).toContain("Simulated install of example@2.0.0");
+});
+
+test("developer mode hands local load and pack off to the CLI actions", async () => {
+  const { dir } = makeSandbox();
   const loaded: Array<{ directory: string; id?: string }> = [];
   const packed: string[] = [];
   const clients: GatewayInstanceStatus[] = [];
@@ -343,31 +384,27 @@ test("install, load with an optional id, and pack hand off to the CLI actions", 
   writeRuntime(dir, server.url.toString());
 
   const modal = await mountModal(dir, {
-    install: async (archive) => { installed.push(archive); return `installed ${archive}`; },
-    load: async (directory, id) => {
-      loaded.push({ directory, id });
-      clients.push(status({
-        id: id ?? "loaded-bot",
-        source: { type: "directory", directory },
-        state: "idle",
-        running: false,
-        desired: false,
-      }));
-      return `loaded ${directory}`;
+    catalog: exampleCatalog,
+    developer: {
+      load: async (directory, id) => {
+        loaded.push({ directory, id });
+        clients.push(status({
+          id: id ?? "loaded-bot",
+          source: { type: "directory", directory },
+          state: "idle",
+          running: false,
+          desired: false,
+        }));
+        return `loaded ${directory}`;
+      },
+      pack: async (directory) => { packed.push(directory); return `packed ${directory}`; },
     },
-    pack: async (directory) => { packed.push(directory); return `packed ${directory}`; },
   });
-
-  await modal.press("ARROW_DOWN", "RETURN");
-  expect(modal.frame()).toContain("INSTALL CLIENT PACKAGE");
-  await modal.type("dist/bot.atompkg");
-  await modal.press("RETURN");
-  await modal.settle();
-  expect(installed).toEqual(["dist/bot.atompkg"]);
-  expect(modal.frame()).toContain("installed dist/bot.atompkg");
+  expect(modal.frame()).toContain("Load client directory");
+  expect(modal.frame()).toContain("Export client package");
 
   await modal.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(modal.frame()).toContain("LOAD CLIENT DIRECTORY");
+  expect(modal.frame()).toContain("Client directory");
   await modal.type("/clients/bot");
   await modal.press("RETURN");
   await modal.settle();
@@ -378,7 +415,7 @@ test("install, load with an optional id, and pack hand off to the CLI actions", 
   expect(modal.frame()).toContain("loaded-bot");
 
   await modal.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(modal.frame()).toContain("PACK CLIENT");
+  expect(modal.frame()).toContain("Client directory to export");
   await modal.type("clients/bot");
   await modal.press("RETURN");
   await modal.settle();
@@ -421,16 +458,18 @@ test("offline load exposes a config-only instance for secret entry, register, an
   });
 
   const actions: GatewayInstanceActions = {
-    install: async () => "installed",
-    pack: async (directory) => `packed ${directory}`,
-    load: async (directory, id) => {
-      upsertInstance(dir, {
-        id: id ?? "echo-bot",
-        directory,
-        clientArgs: { mode: "longpoll" },
-        stdio: "inherit",
-      });
-      return "Loaded echo-bot; saved, not started (Gateway offline)";
+    catalog: exampleCatalog,
+    developer: {
+      pack: async (directory) => `packed ${directory}`,
+      load: async (directory, id) => {
+        upsertInstance(dir, {
+          id: id ?? "echo-bot",
+          directory,
+          clientArgs: { mode: "longpoll" },
+          stdio: "inherit",
+        });
+        return "Loaded echo-bot; saved, not started (Gateway offline)";
+      },
     },
     describe: async (id) => {
       const instance = listInstances(dir).find(entry => entry.id === id);
@@ -455,8 +494,8 @@ test("offline load exposes a config-only instance for secret entry, register, an
   await modal.settle();
 
   expect(modal.frame()).toContain("echo-bot");
-  expect(modal.frame()).toContain("configured · unregistered");
-  const configuredLines = modal.frame().split("\n").filter(line => line.includes("configured · unregistered"));
+  expect(modal.frame()).toContain("Configured · Unregistered");
+  const configuredLines = modal.frame().split("\n").filter(line => line.includes("Configured · Unregistered"));
   expect(configuredLines).toHaveLength(1);
   expect(configuredLines[0]).not.toContain(clientDir);
 
@@ -504,8 +543,9 @@ test("instance ids that match fixed action keys still open the instance", async 
   const modal = await mountModal(dir);
   await modal.press("RETURN");
 
-  expect(modal.frame()).toContain("INSTANCE · back");
+  expect(modal.frame()).toContain("Gateway Clients");
   expect(modal.frame()).toContain("Edit configuration");
+  expect(modal.frame()).not.toContain("Pack directory");
   expect(modal.backs()).toBe(0);
 });
 
@@ -536,7 +576,7 @@ test("edit mode masks configured secrets, saves args, and keeps credential refs"
     "RETURN",
   );
 
-  expect(modal.frame()).toContain("INSTANCE CONFIG · alpha");
+  expect(modal.frame()).toContain("alpha / Configuration");
   expect(modal.frame()).toContain("•••••• (configured)");
   expect(modal.frame()).not.toContain("stored-secret");
 

@@ -5,9 +5,12 @@ import { join } from "node:path";
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "@opentui/react";
+import { RGBA } from "@opentui/core";
+import type { BoxRenderable } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 import { DEFAULT_PROFILES, stringWidth } from "@atom-neo/shared";
 import { MenuApp } from "./menu-app";
+import { getMenuTheme } from "./menu-theme";
 import { MenuChromeProvider, MenuScreen, menuContentWidth } from "./menu-frame";
 import { breadcrumbFor, pageTitleFor } from "./menu-routes";
 import type { MenuActions } from "./menu-types";
@@ -24,11 +27,7 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
   return {
     theme: "edex",
     gatewayPort: 3000,
-    gateway: {
-      install: async () => "installed",
-      load: async () => "loaded",
-      pack: async () => "packed",
-    },
+    gateway: { catalog: { list: async () => [], install: async () => "installed" } },
     hasConfig: () => true,
     validateWorkspace: () => undefined,
     normalizeWorkspace: (path) => path,
@@ -46,7 +45,6 @@ function actions(overrides: Partial<MenuActions> = {}): MenuActions {
     importBackup: async () => "imported",
     validateBackupPassword: (password) => password.length < 8 ? "Password must be at least 8 characters" : undefined,
     inspectBackup: async () => ({ encrypted: false }),
-    setGatewayPort: () => {},
     ...overrides,
   };
 }
@@ -123,6 +121,15 @@ async function mount(options: {
   return { press, pressShift, type, moveMouse, clickMouse, frame: setup.captureCharFrame, launches, renderer: setup.renderer };
 }
 
+async function openConfigureItem(app: Awaited<ReturnType<typeof mount>>, label: string) {
+  const labels = ["Providers", "Model Profiles", "Decisions", "Theme", "Gateway", "Save", "‹ Back"];
+  const current = app.frame().split("\n").find(line => line.includes("▶"))?.split("▶")[1]?.trim();
+  const index = labels.findIndex(item => current?.startsWith(item));
+  expect(index).toBeGreaterThanOrEqual(0);
+  const delta = labels.indexOf(label) - index;
+  await app.press(...Array.from({ length: Math.abs(delta) }, () => delta < 0 ? "ARROW_UP" : "ARROW_DOWN"), "RETURN");
+}
+
 async function mountNode(element: ReactNode) {
   const reactEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = reactEnvironment.IS_REACT_ACT_ENVIRONMENT;
@@ -142,26 +149,21 @@ async function mountNode(element: ReactNode) {
   return { frame: setup.captureCharFrame };
 }
 
-test("home shows the integrated menu and workspace status without a breadcrumb", async () => {
+test("Home uses one graphite header and shows status in the right pane", async () => {
   const app = await mount();
   const frame = app.frame();
-  expect(frame).not.toContain("ATOM NEO · Home");
-  expect(frame).toContain("▄▀█");
+  expect(frame).toContain("ATOM NEO / Home");
   expect(frame).toContain("workspace: /tmp/atom-menu");
-  expect(frame).toContain("Session");
-  expect(frame).toContain("Gateway");
-  expect(frame).toContain("Configure");
-  expect(frame).toContain("Backup");
-  expect(frame).toContain("Quit");
-  expect(frame).toContain("Chat · History");
-  expect(frame).not.toContain("▶ Session");
+  expect(frame).toContain("▌ Session");
+  for (const item of ["Gateway", "Configure", "Backup", "Quit"]) expect(frame).toContain(item);
+  expect(frame).toContain("Start a chat, browse history, or manage Core.");
+  expect(frame).toContain("Service status");
+  expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(1);
+  expect((frame.match(/Gateway:/g) ?? [])).toHaveLength(1);
   const lines = frame.split("\n");
-  const title = lines.findIndex(line => line.replace(/[│]/g, "").trim() === "Home");
-  expect(lines[title + 1]).toContain("workspace: /tmp/atom-menu");
-  expect(lines[title + 1]!.trim()).not.toBe("");
-  expect(lines[title + 2]).toContain("Gateway:");
-  expect(lines.filter(line => line.replace(/[│]/g, "").trim() === "Home")).toHaveLength(1);
-  expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(0);
+  expect(lines[6]).toMatch(/^ {2}┌─+┐\s*$/);
+  expect(lines[7]).toMatch(/^ {2}│.*ATOM NEO \/ Home.*│\s*$/);
+  expect(lines[25]).toMatch(/^ {2}└─+┘\s*$/);
 });
 
 test("Home Shift+W applies a valid workspace and refreshes the shell", async () => {
@@ -185,7 +187,8 @@ test("Home Shift+W applies a valid workspace and refreshes the shell", async () 
   expect(app.frame()).toContain("workspace:");
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("Theme (nord)");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN");
+  expect(app.frame()).toContain("Current: nord");
 });
 
 test("Home W with the same workspace closes without reloading", async () => {
@@ -217,7 +220,7 @@ test("Home W shows an invalid workspace inline", async () => {
 
 test("breadcrumbFor only returns parent context not represented by the title", () => {
   for (const route of [
-    { name: "home" }, { name: "session" }, { name: "history" }, { name: "core-server" },
+    { name: "home" }, { name: "session" }, { name: "core-server" },
     { name: "configure" }, { name: "backup" },
     { name: "backup-export" }, { name: "backup-import" },
   ] as const) {
@@ -225,25 +228,20 @@ test("breadcrumbFor only returns parent context not represented by the title", (
   }
   expect(breadcrumbFor({ name: "gateway-real", back: "configure" })).toBe("Home / Configure / Gateway");
   expect(breadcrumbFor({ name: "gateway-real", back: "home" })).toBeUndefined();
-  expect(pageTitleFor({ name: "history" })).toBe("Session / History");
   expect(pageTitleFor({ name: "core-server" })).toBe("Session / Core Server");
 });
 
-test.each([100, 64, 40])("home at %i columns has no breadcrumb and keeps workspace/status adjacent", async (width) => {
-  const app = await mount({ version: "1.2.3", width });
-  const lines = app.frame().split("\n");
-  const title = lines.findIndex(line => line.includes("v1.2.3"));
-  expect(lines[title]).toContain("v1.2.3");
-  expect(lines[title]!.replace(/[│]/g, "").trimEnd().endsWith("v1.2.3")).toBe(true);
+test.each([100, 80, 64, 40])("Home keeps a title, version, workspace, and service status at %i columns", async (width) => {
+  const app = await mount({ version: "1.2.3", width, height: width === 40 ? 18 : 24 });
+  const frame = app.frame();
+  const lines = frame.split("\n");
+  const title = lines.findIndex(line => line.includes("ATOM NEO / Home"));
+  expect(lines[title]).toMatch(/v1\.2\.3 +│\s*$/);
   expect(lines[title + 1]).toContain("workspace:");
-  expect(lines[title + 1]!.trim()).not.toBe("");
   expect(lines.filter(line => line.includes("workspace:"))).toHaveLength(1);
-  expect(lines[title + 2]).toContain("Gateway:");
   expect(lines.filter(line => line.includes("Gateway:"))).toHaveLength(1);
-  expect(lines.filter(line => line.replace(/[│]/g, "").trim().startsWith("Home"))).toHaveLength(width >= 80 ? 1 : 0);
-  if (width >= 80) expect(app.frame()).toContain("Chat · History");
-  else if (width >= 64) expect(app.frame()).toContain("Chat and Core server");
-  else expect(app.frame()).not.toContain("Chat and Core server");
+  expect(frame.includes("Service status")).toBe(width >= 80);
+  expect(frame).toContain("Esc quit");
 });
 
 function assertTitleOwnsContext(frame: string, title: string, absentCrumb: string) {
@@ -257,33 +255,32 @@ function assertTitleOwnsContext(frame: string, title: string, absentCrumb: strin
 test("title-owned pages render no breadcrumb", async () => {
   const session = await mount();
   await session.press("RETURN");
-  assertTitleOwnsContext(session.frame(), "ATOM NEO · Session", "Home / Session");
+  assertTitleOwnsContext(session.frame(), "ATOM NEO / Session", "Home / Session");
 
   const history = await mount();
-  await history.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  assertTitleOwnsContext(history.frame(), "ATOM NEO · Session / History", "Home / Session");
+  await history.press("RETURN", "ARROW_DOWN", "RETURN");
+  assertTitleOwnsContext(history.frame(), "ATOM NEO / Session", "Home / Session");
 
   const core = await mount();
-  await core.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  assertTitleOwnsContext(core.frame(), "ATOM NEO · Session / Core Server", "Home / Session");
+  await core.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  assertTitleOwnsContext(core.frame(), "ATOM NEO / Session / Core Server", "Home / Session");
 
   const backup = await mount();
   await backup.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  assertTitleOwnsContext(backup.frame(), "ATOM NEO · Backup", "Home / Backup");
+  assertTitleOwnsContext(backup.frame(), "ATOM NEO / Backup", "Home / Backup");
 
   const configure = await mount({ initialRoute: "configure" });
-  assertTitleOwnsContext(configure.frame(), "ATOM NEO · Configure", "Home / Configure");
+  assertTitleOwnsContext(configure.frame(), "ATOM NEO / Configure", "Home / Configure");
 });
 
 test("Home Gateway opens GatewayModal directly", async () => {
   const app = await mount();
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Gateway Clients");
   expect(app.frame()).not.toContain("Home / Gateway");
   expect(app.frame()).not.toContain("Continue to Gateway");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("▄▀█");
-  expect(app.frame()).not.toContain("ATOM NEO · Home");
+  expect(app.frame()).toContain("ATOM NEO / Home");
 });
 
 test("Gateway Shift+W handles same, invalid and changed workspaces", async () => {
@@ -295,7 +292,7 @@ test("Gateway Shift+W handles same, invalid and changed workspaces", async () =>
     }),
   });
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Gateway Clients");
 
   await app.pressShift("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
@@ -315,13 +312,13 @@ test("Gateway Shift+W handles same, invalid and changed workspaces", async () =>
   await app.type(b);
   await app.press("RETURN");
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Gateway Clients");
   expect(app.frame()).toContain("Workspace changed");
 });
 
 test("gateway-real renders Home / Configure / Gateway", async () => {
   const app = await mount({ initialRoute: "gateway" });
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Gateway Clients");
   expect(app.frame()).toContain("Home / Configure / Gateway");
 });
 
@@ -341,14 +338,14 @@ test("empty breadcrumb renders workspace directly below the title", async () => 
     </MenuChromeProvider>,
   );
   const lines = contentLines(view.frame());
-  const title = lines.findIndex(line => line.includes("ATOM NEO · Home"));
+  const title = lines.findIndex(line => line.includes("ATOM NEO / Home"));
   expect(lines[title + 1]?.startsWith("workspace:")).toBe(true);
   expect(lines.filter(line => line === "Home")).toHaveLength(0);
 });
 
 test("atom config gateway opens Configure with a missing-config notice", async () => {
   const configured = await mount({ initialRoute: "configure" });
-  expect(configured.frame()).toContain("ATOM NEO · Configure");
+  expect(configured.frame()).toContain("ATOM NEO / Configure");
   expect(configured.frame()).not.toContain("Workspace path");
   expect(configured.frame()).toContain("Providers (0)");
 
@@ -356,7 +353,7 @@ test("atom config gateway opens Configure with a missing-config notice", async (
     initialRoute: "gateway",
     actions: actions({ hasConfig: () => false }),
   });
-  expect(unconfigured.frame()).toContain("ATOM NEO · Configure");
+  expect(unconfigured.frame()).toContain("ATOM NEO / Configure");
   expect(unconfigured.frame()).toContain("No config.json in /tmp/atom-menu. Configure it first.");
   expect(unconfigured.frame()).not.toContain("ATOM NEO · Workspace");
   expect(unconfigured.frame()).not.toContain("Workspace path");
@@ -365,30 +362,29 @@ test("atom config gateway opens Configure with a missing-config notice", async (
 test("atom config opens the flat Configure menu without Advanced", async () => {
   const app = await mount({ initialRoute: "configure" });
   const frame = app.frame();
-  expect(frame).toContain("ATOM NEO · Configure");
+  expect(frame).toContain("ATOM NEO / Configure");
   expect(frame).not.toContain("Workspace path");
   expect(frame).toContain("Providers (0)");
   expect(frame).toContain("Model Profiles");
   expect(frame).toContain("Decisions");
-  expect(frame).toContain("Theme (edex)");
-  expect(frame).toContain("Gateway (clients · port 3000)");
+  expect(frame).toContain("Theme");
+  expect(frame).toContain("Gateway ›");
   expect(frame).toContain("Save");
   expect(frame).not.toContain("Save & Exit");
   expect(frame).not.toContain("Advanced configuration");
-  expect(app.frame()).toContain("PROVIDERS");
+  expect(app.frame()).toContain("Providers");
   expect(app.frame()).toContain("No providers configured yet.");
 });
 
 test("Configure Providers uses the split list and live provider preview", async () => {
   const app = await mount({ initialRoute: "configure", version: "9.9.9" });
   await app.press("RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Providers & Models");
+  expect(app.frame()).toContain("ATOM NEO / Configure / Providers & Models");
   expect(app.frame()).toContain("v9.9.9");
-  expect(app.frame()).toContain("Home / Configure / Providers & Models");
-  expect(app.frame()).toContain("DEEPSEEK");
-  expect(app.frame()).toContain("Models");
+  expect(app.frame()).toContain("+ Add Provider");
+  expect(app.frame()).toContain("Choose a preset or a custom endpoint.");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
 });
 
 test("Configure Theme stays open while selecting themes and saves on Save", async () => {
@@ -398,62 +394,209 @@ test("Configure Theme stays open while selecting themes and saves on Save", asyn
   const app = await mount({ sandbox, initialRoute: "configure" });
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Current: edex");
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Current: dracula");
-  expect(app.frame()).toContain("background  #282a36");
+  expect(app.frame()).toContain("background #282a36");
 
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Current: nord");
-  expect(app.frame()).toContain("background  #2e3440");
+  expect(app.frame()).toContain("background #2e3440");
 
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
-  expect(app.frame()).toContain("Theme (nord)");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
+  expect(app.frame()).toContain("▶ Theme");
+  expect(app.frame()).toContain("Current: nord");
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
   expect(app.frame()).toContain('tui.theme: "nord"');
   await app.press("RETURN");
   expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("nord");
 });
 
-test("Configure Add Provider opens an overlay without losing the shell", async () => {
+test("Configure Add Provider previews common presets and offers a custom endpoint", async () => {
   const app = await mount({ initialRoute: "configure" });
-  await app.press("RETURN");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ADD PROVIDER");
+  await app.press("RETURN", "RETURN", "ARROW_DOWN");
+  expect(app.frame()).toContain("Provider presets");
+  expect(app.frame()).toContain("ANTHROPIC_API_KEY");
+  expect(app.frame()).toContain("OpenRouter Jev");
+  const { root, currentRenderBuffer } = app.renderer;
+  const primary = root.findDescendantById("modal-action-use") as BoxRenderable;
+  const secondary = root.findDescendantById("modal-action-cancel") as BoxRenderable;
+  const { colors } = getMenuTheme("edex");
+  const accent = RGBA.fromHex(colors.accent.brand);
+  expect(primary.y).toBe(secondary.y);
+  expect(primary.height).toBe(secondary.height);
+  const fillRows = currentRenderBuffer.getSpanLines().slice(primary.y, primary.y + primary.height)
+    .map(line => line.spans.some(span => span.bg.equals(accent)));
+  expect(fillRows).toEqual([false, true, false]);
+  await app.press("TAB");
+  expect(primary.borderColor.equals(RGBA.fromHex(colors.text.bright))).toBe(true);
+  await app.press("ARROW_LEFT");
+  expect(secondary.borderColor.equals(accent)).toBe(true);
+  await app.press("TAB");
+  await app.press("ARROW_UP", "ARROW_UP", "RETURN");
+  expect(app.frame()).toContain("Provider ID");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Providers & Models");
-  expect(app.frame()).toContain("➕ Add Provider");
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("ATOM NEO / Configure / Providers & Models");
+  expect(app.frame()).toContain("+ Add Provider");
 });
 
-test("Configure Theme previews on move and applies only on Enter", async () => {
-  const app = await mount({ initialRoute: "configure" });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("THEME PREVIEW");
-  expect(app.frame()).toContain("Home / Configure / Theme");
-  expect(app.frame()).toContain("Preview: edex");
-  expect(app.frame()).toContain("Current: edex");
-  expect(app.frame()).toContain("background  #05090c");
+test("Provider Apply preserves credentials in the draft until Configure Save", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-provider-draft-"));
+  tempDirs.push(sandbox);
+  const configPath = join(sandbox, "config.json");
+  const envPath = join(sandbox, ".env");
+  const config = JSON.stringify({ version: 2, providers: {
+    deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["local"] },
+  } });
+  writeFileSync(configPath, config);
+  writeFileSync(envPath, "DEEPSEEK_API_KEY=previous-test-value\n");
+  const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
-  expect(app.frame()).toContain("Preview: github-dark");
-  expect(app.frame()).toContain("Current: edex");
-  expect(app.frame()).toContain("background  #0d1117");
+  await app.press("RETURN", "RETURN");
+  expect(app.frame()).toMatch(/API Key\s+Configured/);
+  await app.press(...Array.from({ length: 6 }, () => "ARROW_DOWN"), "RETURN");
+  const key = "updated-test-provider-key";
+  await app.type(key);
+  expect(app.frame()).toContain("••••");
+  expect(app.frame()).not.toContain(key);
+  await app.press("RETURN");
+  const lines = app.frame().split("\n");
+  const buttonRow = lines.findIndex(line => line.includes("Apply"));
+  expect(buttonRow).toBeGreaterThanOrEqual(0);
+  await app.clickMouse(lines[buttonRow]!.indexOf("Apply") + 1, buttonRow);
+  expect(app.frame()).toMatch(/API Key\s+Configured/);
+  expect(readFileSync(configPath, "utf8")).toBe(config);
+  expect(readFileSync(envPath, "utf8")).toBe("DEEPSEEK_API_KEY=previous-test-value\n");
 
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (edex)");
+  await openConfigureItem(app, "Save");
+  expect(app.frame()).toContain("Review changes before writing.");
+  expect(app.frame()).toContain("DEEPSEEK_API_KEY");
+  expect(app.frame()).not.toContain(key);
+  await app.press("RETURN");
+  expect(readFileSync(envPath, "utf8")).toContain(`DEEPSEEK_API_KEY=${key}`);
+});
 
+test("a narrow terminal can configure a local Ollama preset without credentials", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-ollama-"));
+  tempDirs.push(sandbox);
+  const app = await mount({ sandbox, initialRoute: "configure", width: 40, height: 18 });
+  await app.press("RETURN", "RETURN", ...Array.from({ length: 5 }, () => "ARROW_DOWN"));
+  expect(app.frame()).toContain("▶ Ollama");
+  await app.press("RETURN", ...Array.from({ length: 6 }, () => "ARROW_DOWN"));
+  expect(app.frame()).toMatch(/API Key\s+▌Optional/);
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN", "RETURN");
+  expect(app.frame()).toContain("Model name");
+  await app.type("llama3.2");
+  await app.press("RETURN", "ESCAPE");
+  await app.press("TAB", "RETURN");
+  expect(app.frame()).toContain("ollama");
+  await app.press("ESCAPE");
+  await openConfigureItem(app, "Save");
+  await app.press("RETURN");
+  const saved = JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8"));
+  expect(saved.providers.ollama).toMatchObject({
+    baseUrl: "http://localhost:11434/v1", protocol: "openai-compatible", models: ["llama3.2"], apiKeyEnv: "",
+  });
+  expect(saved.providerProfiles.basic).toBe("ollama/llama3.2");
+});
+
+test("Provider removal checks references and persists with Configure Save", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-provider-remove-"));
+  tempDirs.push(sandbox);
+  const path = join(sandbox, "config.json");
+  const env = join(sandbox, ".env");
+  const original = JSON.stringify({
+    providers: {
+      deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["chat"] },
+      openai: { apiKeyEnv: "OPENAI_API_KEY", models: ["other"] },
+    },
+    providerProfiles: { advanced: "deepseek/chat", balanced: "openai/other", basic: "openai/other" },
+  });
+  writeFileSync(path, original);
+  writeFileSync(env, "DEEPSEEK_API_KEY=old-key\n");
+  const app = await mount({ sandbox, initialRoute: "configure" });
+
+  await app.press("RETURN", "RETURN", "TAB", "ARROW_LEFT", "ARROW_LEFT", "RETURN");
+  expect(app.frame()).toContain("Remove deepseek?");
+  expect(app.frame()).toContain("Used by: advanced");
+  await app.press("ARROW_RIGHT", "RETURN", "ESCAPE");
+  await app.press("ESCAPE");
+  await openConfigureItem(app, "Model Profiles");
+  await app.press("RETURN", "TAB", "RETURN");
+  await openConfigureItem(app, "Providers");
+  await app.press("RETURN", "TAB", "ARROW_LEFT", "ARROW_LEFT", "RETURN");
+  expect(app.frame()).toContain("Stored credentials are kept.");
+  await app.press("ARROW_RIGHT", "RETURN");
+  expect(app.frame()).not.toContain("deepseek");
+  expect(readFileSync(path, "utf8")).toBe(original);
+  await app.press("ESCAPE");
+  await openConfigureItem(app, "Save");
+  expect(app.frame()).toContain("providers.deepseek");
+  expect(app.frame()).not.toContain("old-key");
+  await app.press("RETURN");
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  expect(Object.keys(saved.providers)).toEqual(["openai"]);
+  expect(saved.providerProfiles.advanced).toBe("openai/other");
+  expect(readFileSync(env, "utf8")).toContain("DEEPSEEK_API_KEY=old-key");
+});
+
+test("Configure edits Model Profiles and Decisions in the right pane", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-inline-editors-"));
+  tempDirs.push(sandbox);
+  const configPath = join(sandbox, "config.json");
+  const config = JSON.stringify({ version: 2, providers: {
+    deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["local-a", "local-b"] },
+  }, providerProfiles: { advanced: "deepseek/local-a", balanced: "deepseek/local-a", basic: "deepseek/local-a" } });
+  writeFileSync(configPath, config);
+  const app = await mount({ sandbox, initialRoute: "configure" });
+  await app.press("ARROW_DOWN", "ARROW_RIGHT", "RETURN");
+  expect(app.frame()).toContain("Advanced: deepseek/local-b");
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("Advanced: deepseek/local-a");
+  await app.press("RETURN", "RETURN", "TAB", "RETURN");
+  expect(app.frame()).toContain("Advanced: deepseek/local-b");
+
+  await app.press("ARROW_DOWN", "RETURN", "ARROW_DOWN", "RETURN", "TAB", "RETURN");
+  expect(app.frame()).toContain("Prediction: jev");
+  expect(readFileSync(configPath, "utf8")).toBe(config);
+
+  await openConfigureItem(app, "Save");
+  expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("RETURN");
+  const saved = JSON.parse(readFileSync(configPath, "utf8"));
+  expect(saved.providerProfiles.advanced).toBe("deepseek/local-b");
+  expect(saved.decisionMode.prediction).toBe("jev");
+});
+
+test.each([100, 80])("Configure Theme previews on move and applies only on Enter at %i columns", async width => {
+  const app = await mount({ initialRoute: "configure", width });
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("Preview:");
+  expect(app.frame()).toContain("Preview: edex");
+  expect(app.frame()).toContain("Current: edex");
+  expect(app.frame()).toContain("background #11151C");
+
+  await app.press("ARROW_DOWN");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
+  expect(app.frame()).toContain("Preview: github-dark");
+  expect(app.frame()).toContain("Current: edex");
+  expect(app.frame()).toContain("background #0d1117");
+
+  await app.press("ESCAPE");
+  expect(app.frame()).toContain("Current: edex");
+
+  await openConfigureItem(app, "Theme");
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Preview: github-dark");
   expect(app.frame()).toContain("Current: github-dark");
 });
@@ -462,14 +605,14 @@ test("Configure W is ignored inside wizard forms and text inputs", async () => {
   const app = await mount({ initialRoute: "configure" });
 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   await app.press("w");
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
   await app.press("ESCAPE");
 
-  await app.press("RETURN");
+  await openConfigureItem(app, "Providers");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ADD PROVIDER");
+  expect(app.frame()).toContain("Provider ID");
   await app.type("w");
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
   expect(app.frame()).toContain("w");
@@ -478,7 +621,7 @@ test("Configure W is ignored inside wizard forms and text inputs", async () => {
 test("configure Gateway opens the shared GatewayModal", async () => {
   const app = await mount({ initialRoute: "configure" });
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
+  expect(app.frame()).toContain("Gateway Clients");
   expect(app.frame()).toContain("Home / Configure / Gateway");
 });
 
@@ -488,211 +631,50 @@ function contentLines(frame: string): string[] {
     .filter(Boolean);
 }
 
-function cardRow(frame: string, label: string): number {
+function navigationRow(frame: string, label: string): number {
   return frame.split("\n").findIndex(line => {
-    const clean = line.replace(/[│]/g, "").trim();
-    return clean === label
-      || clean === `▸ ${label}`
-      || clean.startsWith(`${label} ·`)
-      || clean.startsWith(`▸ ${label} ·`);
+    const left = line.split("│")[1]?.trim().replace(/^[▌▶] /, "");
+    return left === label;
   });
 }
 
-function cardContentRow(frame: string, label: string, detail: string): boolean {
-  return frame.split("\n")[cardRow(frame, label)]?.includes(detail) ?? false;
-}
-
-function blankRowsBeforeCard(frame: string, label: string): number {
-  const lines = frame.split("\n");
-  let index = cardRow(frame, label) - 1;
-  let blanks = 0;
-  while (index >= 0 && lines[index]!.replace(/[│]/g, "").trim() === "") {
-    blanks++;
-    index--;
-  }
-  return blanks;
-}
-
-function blankRowsBetweenCards(frame: string, upper: string, lower: string): number {
-  const lines = frame.split("\n");
-  const start = cardRow(frame, upper);
-  const end = cardRow(frame, lower);
-  let blanks = 0;
-  for (let index = start + 1; index < end; index++) {
-    if (lines[index]!.replace(/[│]/g, "").trim() === "") blanks++;
-  }
-  return blanks;
-}
-
-function assertFullHeightDivider(frame: string, leftText: string) {
-  const lines = frame.split("\n");
-  const anchor = lines.find(line => line.includes(leftText));
-  expect(anchor).toBeDefined();
-  const divider = anchor!.indexOf("│", anchor!.indexOf(leftText) + leftText.length);
-  expect(divider).toBeGreaterThan(2);
-  const status = lines.findIndex(line => line.includes("Gateway:") && line.includes("Core:"));
-  const bodyStart = lines.findIndex(line => line.includes(leftText));
-  const hint = lines.findIndex(line => line.includes("Enter open"));
-  expect(status).toBeGreaterThan(0);
-  expect(bodyStart).toBeGreaterThan(status);
-  expect(hint).toBeGreaterThan(bodyStart);
-  expect(lines.filter(line => line.includes("Enter open"))).toHaveLength(1);
-  // Modal hint owns one padding row above its text; the divider must span the body before it.
-  for (let index = bodyStart; index < hint - 1; index++) {
-    expect(lines[index]![divider], `divider missing on body row ${index}`).toBe("│");
-  }
-}
-
-test.each([26, 40])("100-column Home cards replace the split list at %i rows", async (height) => {
-  const app = await mount({ height });
-  const lines = app.frame().split("\n");
-  expect(lines.every(line => (line.match(/│/g)?.length ?? 0) <= 2)).toBe(true);
-  expect(app.frame()).toContain("Quit");
-  expect(app.frame()).not.toContain("▶ Session");
-});
-
-test.each([26, 40])("100-column Configure divider spans the full body at %i rows", async (height) => {
+test.each([26, 40])("100-column Configure divider spans the body at %i rows", async (height) => {
   const app = await mount({ initialRoute: "configure", height });
-  assertFullHeightDivider(app.frame(), "Providers (0)");
-  expect(app.frame()).toContain("Save");
-  expect(app.frame()).not.toContain("Save & Exit");
-  expect(app.frame()).toContain("‹ Back");
+  const lines = app.frame().split("\n");
+  const first = lines.findIndex(line => line.includes("Providers (0)"));
+  const last = lines.findIndex(line => line.includes("Enter open"));
+  const top = lines.findIndex(line => line.includes("┌"));
+  expect(top).toBe((height - 20) / 2);
+  expect(last).toBe(top + 18);
+  const divider = lines[first]!.indexOf("│", lines[first]!.indexOf("Providers (0)"));
+  expect(divider).toBeGreaterThan(0);
+  for (let row = first; row < last - 1; row++) expect(lines[row]![divider]).toBe("│");
 });
 
-test("24-row terminal keeps the menu usable", async () => {
-  const app = await mount({ height: 24 });
-  expect(app.frame()).toContain("Home");
-  expect(app.frame()).toContain("workspace:");
-  expect(app.frame()).not.toContain("ATOM NEO · Home");
-});
-
-test("Home dashboard uses brand and cards without duplicate list or chips at 100 columns", async () => {
-  const app = await mount({ width: 100 });
-  const frame = app.frame();
-  expect(frame).toContain("▄▀█");
-  expect(frame).toContain("Chat · History");
-  expect(frame).toContain("Export · Import");
-  expect(frame).toContain("Close Atom Neo");
-  expect(frame).not.toContain("ATOM NEO · Home");
-  expect((frame.match(/ATOM NEO/g) ?? []).length).toBeLessThanOrEqual(1);
-  expect(frame).not.toContain("▶ Session");
-  expect(frame).not.toContain("○ Core offline");
-  expect(frame).not.toContain("ws atom-menu");
-});
-
-test.each([
-  { width: 100, height: 32 },
-  { width: 80, height: 32 },
-  { width: 100, height: 40 },
-])("Home cards stack vertically with gaps at $width×$height", async ({ width, height }) => {
-  const app = await mount({ width, height });
-  const frame = app.frame();
-  const labels = ["Session", "Gateway", "Configure", "Backup", "Quit"];
-  const details = ["Chat · History", "Clients · Port", "Providers · Theme", "Export · Import", "Close Atom Neo"];
-  const rows = labels.map(label => cardRow(frame, label));
-  expect(rows.every(row => row >= 0)).toBe(true);
-  expect(new Set(rows).size).toBe(labels.length);
-  for (let index = 1; index < rows.length; index++) {
-    expect(rows[index]).toBeGreaterThan(rows[index - 1]!);
-  }
-  const lines = frame.split("\n");
-  for (let index = 0; index < details.length; index++) {
-    expect(lines[rows[index]! + 1]).toContain(details[index]!);
-  }
-  for (let index = 1; index < labels.length; index++) {
-    expect(blankRowsBetweenCards(frame, labels[index - 1]!, labels[index]!)).toBeGreaterThanOrEqual(1);
-  }
-});
-
-test.each([100, 80])("Home brand has breathing room before the first card at %i columns", async (width) => {
-  const app = await mount({ width });
-  const frame = app.frame();
-  for (const label of ["Session", "Gateway", "Configure", "Backup", "Quit"]) {
-    expect(cardRow(frame, label)).toBeGreaterThanOrEqual(0);
-  }
-  expect(blankRowsBeforeCard(frame, "Session")).toBeGreaterThanOrEqual(1);
-  expect(frame).toContain("↑/↓ move · Enter open · W workspace · C copy · Esc quit");
-});
-
-test.each([24, 26])("Home compact cards fit %i rows with gaps and keep the hint", async (height) => {
-  const app = await mount({ width: 100, height });
-  const frame = app.frame();
-  const cards = [
-    ["Session", "Chat · History"],
-    ["Gateway", "Clients · Port"],
-    ["Configure", "Providers · Theme"],
-    ["Backup", "Export · Import"],
-    ["Quit", "Close Atom Neo"],
-  ];
-  for (const [label, detail] of cards) {
-    expect(cardRow(frame, label!)).toBeGreaterThanOrEqual(0);
-    expect(cardContentRow(frame, label!, detail!)).toBe(true);
-  }
-  for (let index = 1; index < cards.length; index++) {
-    expect(blankRowsBetweenCards(frame, cards[index - 1]![0]!, cards[index]![0]!)).toBeGreaterThanOrEqual(1);
-  }
-  expect(frame).toContain("↑/↓ move · Enter open · W workspace · C copy · Esc quit");
-  expect(frame).toContain("└");
-});
-
-test("Home cards support Up/Down/Enter without the native list", async () => {
+test("Home navigation supports keyboard, hover, and click", async () => {
   const app = await mount({ width: 100 });
   await app.press("ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
-});
-
-test("Home cards support mouse hover and click", async () => {
-  const app = await mount({ width: 100 });
-  const lines = app.frame().split("\n");
-  const gatewayRow = cardRow(app.frame(), "Gateway");
-  expect(gatewayRow).toBeGreaterThanOrEqual(0);
-  const gatewayX = lines[gatewayRow]!.indexOf("Gateway");
-  await app.moveMouse(gatewayX + 1, gatewayRow);
-  await app.press("RETURN");
-  expect(app.frame()).toContain("GATEWAY CLIENTS");
-
+  expect(app.frame()).toContain("Gateway Clients");
   await app.press("ESCAPE");
-  const homeLines = app.frame().split("\n");
-  const backupRow = cardRow(app.frame(), "Backup");
-  expect(backupRow).toBeGreaterThanOrEqual(0);
-  const backupX = homeLines[backupRow]!.indexOf("Backup");
-  await app.clickMouse(backupX + 1, backupRow);
-  expect(app.frame()).toContain("ATOM NEO · Backup");
+  const gateway = navigationRow(app.frame(), "Gateway");
+  const gatewayX = app.frame().split("\n")[gateway]!.indexOf("Gateway");
+  await app.moveMouse(gatewayX + 1, gateway);
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Gateway Clients");
+  await app.press("ESCAPE");
+  const backup = navigationRow(app.frame(), "Backup");
+  const backupX = app.frame().split("\n")[backup]!.indexOf("Backup");
+  await app.clickMouse(backupX + 1, backup);
+  expect(app.frame()).toContain("ATOM NEO / Backup");
 });
 
-test("Home cards are primary at 80 columns without ASCII art", async () => {
-  const app = await mount({ width: 80 });
+test.each([64, 40])("Home falls back to the native single-column list at %i columns", async width => {
+  const app = await mount({ width, height: 18 });
   const frame = app.frame();
-  expect(frame).not.toContain("▄▀█");
-  expect(frame).toContain("ATOM NEO");
-  expect(frame).not.toContain("ATOM NEO · Home");
-  expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(1);
-  expect(frame).toContain("Session");
-  expect(frame).toContain("Quit");
-  expect(frame).not.toContain("▶ Session");
-  expect(frame).toContain("Chat · History");
-  expect(frame).toContain("Close Atom Neo");
-});
-
-test("Home falls back to the native list at 64 columns", async () => {
-  const app = await mount({ width: 64 });
-  const frame = app.frame();
-  expect(frame).not.toContain("▄▀█");
-  expect(frame).toContain("ATOM NEO");
-  expect(frame).toContain("Session");
-  expect(frame).toContain("Configure");
-  expect(frame).toContain("Session · Chat and Core server");
-  expect(frame).not.toContain("Chat · History");
-});
-
-test("Home at 40 columns keeps the full native list and hides cards", async () => {
-  const app = await mount({ width: 40 });
-  const frame = app.frame();
-  expect(frame).not.toContain("▄▀█");
+  expect(frame).toContain("ATOM NEO / Home");
   expect(frame).toContain("▶ Session");
   expect(frame).toContain("Quit");
-  expect(frame).not.toContain("Chat · History");
-  expect(frame).not.toContain("Close Atom Neo");
+  expect(frame.includes("Session · Start a chat")).toBe(width === 64);
 });
 
 test("terminal title and workspace copy use the safe renderer bridge", async () => {
@@ -759,7 +741,7 @@ test.each([64, 40])("narrow top bar keeps a long CJK workspace on one line at %i
 
 test("40-column Core Server title has no breadcrumb and keeps workspace/status adjacent", async () => {
   const app = await mount({ version: "9.9.9", width: 40 });
-  await app.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
+  await app.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   const lines = contentLines(app.frame());
   const title = lines.findIndex(line => line.includes("ATOM NEO"));
   expect(lines.some(line => line.includes("Home / Session"))).toBe(false);
@@ -786,7 +768,7 @@ test("40-column deep breadcrumb truncates and is followed directly by workspace 
     </MenuChromeProvider>,
   );
   const lines = contentLines(view.frame());
-  const title = lines.findIndex(line => line.includes("ATOM NEO · Advanced"));
+  const title = lines.findIndex(line => line.includes("ATOM NEO / Advanced"));
   const crumb = lines[title + 1]!;
   expect(crumb.startsWith("Home / Configure / Advanced")).toBe(true);
   expect(crumb.endsWith("…")).toBe(true);
@@ -803,7 +785,7 @@ test("40-column header truncates a long title but keeps the version intact", asy
   await app.press("RETURN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   const lines = contentLines(app.frame());
   const title = lines.findIndex(line => line.includes("ATOM NEO"));
-  expect(lines[title]).toContain("…");
+  expect(lines[title]).toContain("ATOM NEO / Core Server");
   expect(lines[title]).toContain("v9.9.9");
   expect(lines[title]!.indexOf("v9.9.9")).toBeGreaterThan(lines[title]!.indexOf("ATOM NEO"));
   expect(lines[title]!.trimEnd().endsWith("v9.9.9")).toBe(true);
@@ -817,37 +799,56 @@ test("failed launch feedback is shown on the home screen", async () => {
   expect(app.frame()).toContain("Launch failed: EADDRINUSE");
 });
 
-test("gateway port edit refreshes the Configure summary", async () => {
-  const ports: number[] = [];
-  const app = await mount({
-    initialRoute: "gateway",
-    actions: actions({
-      gatewayPort: 0,
-      setGatewayPort: (port) => { ports.push(port); },
-    }),
-  });
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("END", "BACKSPACE", "BACKSPACE", "BACKSPACE", "BACKSPACE");
-  await app.type("4321");
-  await app.press("RETURN", "ESCAPE");
-  expect(ports).toEqual([4321]);
-  expect(app.frame()).toContain("ATOM NEO · Configure");
+test.each(["home", "gateway"] as const)("Gateway clients entered from %s show where to edit the port", async initialRoute => {
+  const app = await mount({ initialRoute });
+  if (initialRoute === "home") await app.press("ARROW_DOWN", "RETURN");
+  expect(app.frame()).toContain("Gateway Clients");
+  expect(app.frame()).toContain("Configured port: 3000");
+  expect(app.frame()).toContain("Edit in Configure › Gateway.");
+  expect(app.frame()).not.toContain("Gateway port");
 });
 
-test("gateway port save errors stay inline in the modal", async () => {
-  const app = await mount({
-    initialRoute: "gateway",
-    actions: actions({
-      gatewayPort: 0,
-      setGatewayPort: () => { throw new Error("Invalid config.json: Unexpected token"); },
-    }),
-  });
+async function openGatewayPort(app: Awaited<ReturnType<typeof mount>>) {
+  await openConfigureItem(app, "Gateway");
+  expect(app.frame()).toContain("Gateway port");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("END", "BACKSPACE", "BACKSPACE", "BACKSPACE", "BACKSPACE");
+  await app.press(...clearInputKeys("3000"));
+}
+
+test("Configure is the only port editor and waits for Save", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-port-draft-"));
+  tempDirs.push(sandbox);
+  const path = join(sandbox, "config.json");
+  const original = JSON.stringify({ gateway: { port: 3000, clients: [], custom: "keep" } });
+  writeFileSync(path, original);
+  const app = await mount({ sandbox, initialRoute: "configure" });
+  await openGatewayPort(app);
+  await app.type("65536");
+  await app.press("RETURN");
+  expect(app.frame()).toContain("Port must be an integer");
+  await app.press(...clearInputKeys("65536"));
   await app.type("4321");
   await app.press("RETURN");
+  expect(app.frame()).toContain("Port: 4321");
+  expect(readFileSync(path, "utf8")).toBe(original);
+  await openConfigureItem(app, "Save");
+  expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("RETURN");
+  expect(JSON.parse(readFileSync(path, "utf8")).gateway).toEqual({ port: 4321, clients: [], custom: "keep" });
+});
+
+test("Configure keeps a malformed file intact when saving a port draft", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-port-corrupt-"));
+  tempDirs.push(sandbox);
+  const path = join(sandbox, "config.json");
+  writeFileSync(path, "{not-json");
+  const app = await mount({ sandbox, initialRoute: "configure" });
+  await openGatewayPort(app);
+  await app.type("4321");
+  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Invalid config.json");
-  expect(app.frame()).toContain("GATEWAY PORT");
+  expect(readFileSync(path, "utf8")).toBe("{not-json");
 });
 
 test("Save stays on Configure and shows Saved", async () => {
@@ -859,22 +860,19 @@ test("Save stays on Configure and shows Saved", async () => {
     actions: actions({ refreshSettings: () => ({ theme: "nord", gatewayPort: 3000 }) }),
   });
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("THEME");
+  expect(app.frame()).toContain("Theme");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Theme");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Current: nord");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
-  expect(app.frame()).toContain("Theme (nord)");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · SAVE");
-  expect(app.frame()).not.toContain("SAVE & EXIT");
-  await app.press("RETURN");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
+  expect(app.frame()).toContain("Current: nord");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
-  expect(app.frame()).toContain("ATOM NEO · SAVE");
+  expect(app.frame()).not.toContain("SAVE & EXIT");
   expect(app.frame()).not.toContain("SAVE & EXIT");
   await app.press("RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("Saved");
 
   await app.press("ESCAPE");
@@ -892,12 +890,11 @@ test("Save diff Cancel returns to Configure without writing", async () => {
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("ESCAPE");
 
-  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).not.toContain("Review changes before writing.");
   expect(JSON.parse(readFileSync(join(sandbox, "config.json"), "utf8")).tui.theme).toBe("edex");
 });
@@ -912,8 +909,7 @@ test("Save writes the preview snapshot instead of re-reading external changes", 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
 
   writeFileSync(join(sandbox, "config.json"), JSON.stringify({
@@ -939,20 +935,16 @@ test("Save diff suspends the underlying Configure selection", async () => {
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("w");
-  expect(app.frame()).not.toContain("ATOM NEO · Workspace");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("w");
   expect(app.frame()).not.toContain("ATOM NEO · Workspace");
 
   await app.press("ARROW_DOWN");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
   expect(app.frame()).toContain("▶ Save");
 
-  await app.press("RETURN");
   await app.press("RETURN");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("RETURN");
@@ -970,8 +962,7 @@ test("Save without visible changes writes directly", async () => {
   }));
   const app = await mount({ sandbox, initialRoute: "configure" });
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).not.toContain("Review changes before writing.");
   expect(app.frame()).toContain("Saved");
 });
@@ -984,12 +975,12 @@ test("Configure W prompt preserves unsaved wizard state", async () => {
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: nord");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (nord)");
+  expect(app.frame()).toContain("Current: nord");
   await app.pressShift("w");
   expect(app.frame()).toContain("ATOM NEO · Workspace");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
-  expect(app.frame()).toContain("Theme (nord)");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
+  expect(app.frame()).toContain("Current: nord");
 });
 
 test("Configure W invalid path stays in the prompt", async () => {
@@ -1042,17 +1033,17 @@ test("switching workspace discards unsaved state and reloads the new sandbox", a
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (dracula)");
+  expect(app.frame()).toContain("Current: dracula");
   await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(b);
   await app.press("RETURN");
   expect(app.frame()).toContain("Switch workspace?");
   await app.press("RETURN");
-  expect(app.frame()).toContain("Theme (nord)");
+  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN");
+  expect(app.frame()).toContain("Current: nord");
 
-  await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  await app.press("RETURN");
+  await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
   await app.press("RETURN");
   expect(app.frame()).toContain("Saved");
@@ -1067,13 +1058,13 @@ test("entering the same workspace closes the prompt without reloading state", as
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (dracula)");
+  expect(app.frame()).toContain("Current: dracula");
   await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(a);
   await app.press("RETURN");
   expect(app.frame()).not.toContain("Switch workspace?");
-  expect(app.frame()).toContain("Theme (dracula)");
+  expect(app.frame()).toContain("Current: dracula");
   expect(app.frame()).toContain(a);
 });
 
@@ -1085,33 +1076,33 @@ test("cancelling a workspace switch keeps the old workspace and unsaved state", 
   await app.press("ARROW_DOWN", "ARROW_DOWN", "RETURN");
   expect(app.frame()).toContain("Current: dracula");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (dracula)");
+  expect(app.frame()).toContain("Current: dracula");
   await app.press("w");
   await app.press(...clearInputKeys(a));
   await app.type(b);
   await app.press("RETURN");
   expect(app.frame()).toContain("Switch workspace?");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (dracula)");
+  expect(app.frame()).toContain("Current: dracula");
   expect(app.frame()).toContain(a);
 });
 
 test("100-column Configure renders left navigation and right preview across the divider", async () => {
   const app = await mount({ initialRoute: "configure" });
-  const line = app.frame().split("\n").find(value => value.includes("Providers (0)") && value.includes("PROVIDERS"));
+  const line = app.frame().split("\n").find(value => value.includes("Providers (0)") && value.includes("Providers"));
   expect(line).toBeDefined();
   const label = line!.indexOf("Providers (0)");
   const divider = line!.indexOf("│", label);
   expect(label).toBeLessThan(divider);
-  expect(divider).toBeLessThan(line!.indexOf("PROVIDERS"));
+  expect(divider).toBeLessThan(line!.indexOf("Providers", divider));
 });
 
 test.each([64, 40])("Configure long labels and details never wrap at %i columns", async (width) => {
   const workspace = "/Volumes/Projects/atom_neo/very/long/workspace/path/DO-NOT-WRAP";
   const app = await mount({ initialRoute: "configure", width, sandbox: workspace });
   const lines = contentLines(app.frame());
-  expect(lines.filter(line => line.includes("Gateway (clients"))).toHaveLength(1);
-  if (width >= 64) expect(lines.some(line => line.includes("Gateway (clients · port 3000)"))).toBe(true);
+  expect(lines.filter(line => line.includes("Gateway ›"))).toHaveLength(1);
+  if (width >= 64) expect(lines.some(line => line.includes("Gateway › · Port 3000"))).toBe(true);
   expect(lines.some(line => line.trim() === "3000)" || line.trim() === "management")).toBe(false);
   expect(lines.filter(line => line.startsWith("workspace:"))).toHaveLength(1);
 });
@@ -1131,7 +1122,7 @@ test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserve
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
   await app.press("ARROW_DOWN", "RETURN");
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Theme (github-dark)");
+  expect(app.frame()).toContain("▶ Theme");
 
   await app.press("ESCAPE");
   const frame = app.frame();
@@ -1140,20 +1131,20 @@ test.each([100, 64, 40])("Configure dirty Back shows discard and Cancel preserve
   expect(frame).not.toContain("QUIT WITHOUT SAVING");
 
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("ATOM NEO · Configure");
-  expect(app.frame()).toContain("Theme (github-dark)");
+  expect(app.frame()).toContain("ATOM NEO / Configure");
+  expect(app.frame()).toContain("▶ Theme");
 
   await app.press("ESCAPE");
   await app.press("ARROW_RIGHT", "RETURN");
   expect(app.frame()).toContain("workspace:");
-  expect(app.frame()).not.toContain("ATOM NEO · Configure");
+  expect(app.frame()).not.toContain("ATOM NEO / Configure");
   expect(app.frame()).not.toContain("DISCARD CHANGES?");
 });
 
 test("backup home exposes Export before Import", async () => {
   const app = await mount();
   await app.press("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN", "RETURN");
-  expect(app.frame()).toContain("ATOM NEO · Backup");
+  expect(app.frame()).toContain("ATOM NEO / Backup");
   expect(app.frame().indexOf("Export")).toBeLessThan(app.frame().indexOf("Import"));
 });
 

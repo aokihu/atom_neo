@@ -73,7 +73,7 @@ function configLines(config: Record<string, unknown>): string[] {
     for (const id of Object.keys(providers).sort()) {
       const provider = providers[id] ?? {};
       push(lines, `providers.${id}.apiKeyEnv`, provider.apiKeyEnv);
-      for (const key of ["models", "thinking", "contextLimit"] as const) {
+      for (const key of ["type", "protocol", "models", "thinking", "contextLimit"] as const) {
         push(lines, `providers.${id}.${key}`, provider[key]);
       }
       if (typeof provider.baseUrl === "string") {

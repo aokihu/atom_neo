@@ -49,6 +49,8 @@ M1（G0+G1）落地了 §5 的 manifest v1、§6 的实例配置与凭据引用�
 
 ## 4. 建议使用流程
 
+Gateway 菜单的普通安装入口使用客户端目录。目前 Fake API 返回示例包和版本，安装只模拟结果。加载本地目录与导出安装包在菜单中标为开发操作，使用 `ATOM_GATEWAY_DEV=1` 启用。导出沿用下文的 CLI 打包流程。
+
 ```mermaid
 flowchart TD
     A[安装发行包] --> C[读取 manifest.json]

@@ -55,5 +55,4 @@ export type MenuActions = {
   /** Returns a validation error, or undefined when the password is acceptable. */
   validateBackupPassword: (password: string) => string | undefined;
   inspectBackup: (archive: string) => Promise<{ encrypted: boolean }>;
-  setGatewayPort: (port: number) => void;
 };

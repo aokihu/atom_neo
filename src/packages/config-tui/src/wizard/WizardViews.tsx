@@ -11,7 +11,8 @@ import type { GatewayInstanceActions } from "../gateway-status";
 import { ProjectModal } from "../components/ProjectModal";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { WizardChrome } from "../components/WizardApp";
-import { collectModelIds } from "../wizard-logic";
+import { collectModelIds, finalizeEdit } from "../wizard-logic";
+import { providerRemovalIssues } from "./wizard-edit";
 import type { WizardAction, WizardView } from "./wizard-reducer";
 import type { PendingEdit } from "./wizard-edit";
 import type { WizardState } from "./wizard-state";
@@ -39,6 +40,18 @@ export function WizardProviderViews({ view, wizard, pending, allowJev, dispatch,
           chrome={chrome}
           onSelect={id => dispatch({ type: "providers-select", id })}
           onAdd={id => dispatch({ type: "providers-add", id })}
+          onApply={edit => {
+            const updated = finalizeEdit(wizard, edit, edit.edit);
+            if (!updated) return false;
+            dispatch({ type: "provider-applied", wizard: updated });
+            return true;
+          }}
+          onRemove={id => {
+            if (providerRemovalIssues(wizard, id).length) return;
+            const editedProviders = { ...wizard.editedProviders };
+            delete editedProviders[id];
+            dispatch({ type: "provider-applied", wizard: { ...wizard, editedProviders } });
+          }}
           onBack={() => dispatch({ type: "providers-back" })}
         />
       )}
@@ -70,7 +83,7 @@ export function WizardProviderViews({ view, wizard, pending, allowJev, dispatch,
         />
       )}
 
-      {view?.kind === "profiles" && (
+      {view?.kind === "profiles" && !chrome && (
         <ProfilesModal
           profiles={wizard.profiles}
           modelIds={collectModelIds(wizard.editedProviders, "llm")}
@@ -82,14 +95,15 @@ export function WizardProviderViews({ view, wizard, pending, allowJev, dispatch,
   );
 }
 
-export function WizardSettingsViews({ view, wizard, dispatch, sandboxPath, gatewayActions, chrome, onSave }: CommonProps & {
+export function WizardSettingsViews({ view, wizard, dispatch, sandboxPath, gatewayActions, chrome, onSave, error }: CommonProps & {
   onSave: () => void;
+  error?: string;
   sandboxPath: string;
   gatewayActions?: GatewayInstanceActions;
 }) {
   return (
     <>
-      {view?.kind === "decisions" && (
+      {view?.kind === "decisions" && !chrome && (
         <DecisionsModal
           state={wizard}
           modelIds={collectModelIds(wizard.editedProviders)}
@@ -99,7 +113,7 @@ export function WizardSettingsViews({ view, wizard, dispatch, sandboxPath, gatew
         />
       )}
 
-      {view?.kind === "theme" && (
+      {view?.kind === "theme" && !chrome && (
         <ThemeModal
           theme={wizard.theme}
           chrome={chrome}
@@ -127,9 +141,10 @@ export function WizardSettingsViews({ view, wizard, dispatch, sandboxPath, gatew
         />
       )}
 
-      {view?.kind === "confirm" && (
+      {view?.kind === "confirm" && !chrome && (
         <ConfirmModal
           state={wizard}
+          error={error}
           onSave={onSave}
           onBack={() => dispatch({ type: "confirm-back" })}
         />

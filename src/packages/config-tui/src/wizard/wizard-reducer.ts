@@ -37,6 +37,7 @@ export type WizardAction =
   | { type: "providers-select"; id: string }
   | { type: "providers-add"; id: string }
   | { type: "providers-back" }
+  | { type: "provider-applied"; wizard: WizardState }
   | { type: "apikey-submit"; apiKey: string; baseUrl?: string; env?: string }
   | { type: "cancel-edit" }
   | { type: "models-submit"; patch: ProviderPatch }
@@ -121,6 +122,9 @@ export function wizardReducer(state: WizardUiState, action: WizardAction): Wizar
       }
       if (state.wizard.mode === "config") return view(state, "menu");
       return { ...state, quitConfirm: true };
+
+    case "provider-applied":
+      return { ...state, wizard: action.wizard };
 
     case "apikey-submit": {
       if (!state.pending) return state;

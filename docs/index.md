@@ -14,6 +14,10 @@
 | [project-structure.md](./overview/project-structure.md) | 完整目录树、包结构、依赖图 | 创建文件/目录 |
 | [bootstrap.md](./overview/bootstrap.md) | 启动序列、初始化顺序 | 理解启动流程 |
 | [startup-menu.md](./subsystems/startup-menu.md) | OpenTUI MenuApp：Home/Session/Gateway/Configure/Backup、workspace、History/Core Server、非 TTY 拒绝 | 修改 menu/config 入口 |
+| [Configure UI 统一设计计划](./subsystems/atom_neo_2026-12-08_configure_ui_design_plan.md) | Configure 页面层级、下拉与焦点、Provider 与 Gateway 管理、草稿与保存 | 审阅 Configure 改版和验收场景 |
+| [atom_neo_2026-12-04_terminal_menu_redesign_plan.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_plan.md) | 石墨双栏视觉规格，包含 Home、四个二级入口和第三级操作流程 | 审阅菜单设计稿和验收场景 |
+| [atom_neo_2026-12-04_terminal_menu_redesign_code_and_file.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_code_and_file.md) | 终端菜单视觉改造的文件范围、组件复用与代码示例 | 审阅实施范围 |
+| [atom_neo_2026-12-04_terminal_menu_redesign_graph.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_graph.md) | 终端菜单视觉改造的组件关系、回调与焦点流向 | 审阅交互和实现边界 |
 | [atom_neo_2026-11-19_menu_config_integration_plan.md](./subsystems/atom_neo_2026-11-19_menu_config_integration_plan.md) | Menu 与 Config 整合计划（已实施 M1–M5）：OpenTUI MenuApp、Session/History/Core Server、Configure/Gateway、Backup | 追踪整合范围与验收 |
 | [atom_neo_2026-11-19_menu_config_integration_code_and_file.md](./subsystems/atom_neo_2026-11-19_menu_config_integration_code_and_file.md) | Menu 与 Config 整合文件与代码（已实施）：路由、MenuApp、CLI、Core API、测试 | 审阅实现与文件影响面 |
 | [atom_neo_2026-11-19_menu_config_integration_graph.md](./subsystems/atom_neo_2026-11-19_menu_config_integration_graph.md) | Menu 与 Config 整合关系图（已实施）：路由状态、模块依赖、启动/History/Gateway 序列 | 理解实现关系与风险 |

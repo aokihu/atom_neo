@@ -7,7 +7,7 @@ function configState(overrides: Record<string, any> = {}): any {
 }
 
 describe("buildMenuItems", () => {
-  test("labels carry live parameter values", () => {
+  test("labels show provider count and mark submenu entries", () => {
     const state = configState({
       theme: "dracula",
       gatewayPort: 4123,
@@ -15,11 +15,11 @@ describe("buildMenuItems", () => {
     });
     const items = buildMenuItems(state);
     expect(items.map(i => i.label)).toEqual([
-      "Providers (2)",
+      "Providers (2) ›",
       "Model Profiles",
       "Decisions",
-      "Theme (dracula)",
-      "Gateway (clients · port 4123)",
+      "Theme",
+      "Gateway ›",
       "Save",
     ]);
     expect(items.map(i => i.value)).toEqual([...MENU_KEYS]);

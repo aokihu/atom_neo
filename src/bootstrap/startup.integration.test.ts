@@ -420,9 +420,9 @@ integration("MenuApp Home, Gateway workspace prompt, and quit confirmation", asy
   const home = join(temp, "menuapp-home-home");
   const result = await driveMenu([
     { wait: "Session", send: "\x1b[B\r", keyDelay: 0.08 },
-    { wait: "GATEWAY CLIENTS", send: "w" },
+    { wait: "Gateway Clients", send: "w" },
     { wait: "Workspace path", send: "\x1b" },
-    { wait: "GATEWAY CLIENTS", send: "\x1b" },
+    { wait: "Edit in Configure › Gateway.", send: "\x1b" },
     { wait: "Esc quit", send: "\x1b" },
     { wait: "Cancel", send: "\r" },
   ], [binary, "menu", "--sandbox", path], home);
@@ -470,8 +470,8 @@ integration("MenuApp Configure/Providers/Theme/Gateway entries and narrow layout
   const home = join(temp, "menuapp-configure-home");
   const configured = await driveMenu([
     { wait: "Providers (1)", send: "\r", keyDelay: 0.08 },
-    { wait: "DEEPSEEK", send: "\x1b" },
-    { wait: "Theme (edex)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Providers & Models", send: "\x1b" },
+    { wait: "Providers (1)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "background", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "#282a36", send: "\x03" },
   ], [binary, "config", "--sandbox", path], home);
@@ -479,31 +479,40 @@ integration("MenuApp Configure/Providers/Theme/Gateway entries and narrow layout
   expect(configured.tail).toContain("#282a36");
 
   const direct = await driveMenu([
-    { wait: "Install client package", send: "\x03" },
+    { wait: "Install client package", send: "\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Telegram Bot", send: "\r", keyDelay: 0.08 },
+    { wait: "Simulated install of telegram-bot@0.1.0", send: "\x03" },
   ], [binary, "config", "gateway", "--sandbox", path], home);
   expect(direct.commands).toEqual([]);
   expect(direct.tail).toContain("Home / Configure / Gateway");
+  expect(direct.tail).toContain("No package was installed.");
+  expect(direct.tail).toContain("Export client package · Dev");
+
+  const developer = await driveMenu([
+    { wait: "Load client directory", send: "\x03" },
+  ], [binary, "config", "gateway", "--sandbox", path], home, { ATOM_GATEWAY_DEV: "1" });
+  expect(developer.tail).toContain("Export client package");
 
   const narrow = await driveMenu([
     { wait: "Install client package", send: "\x1b" },
-    { wait: "ATOM NEO · Configure", send: "\x03" },
+    { wait: "ATOM NEO / Configure", send: "\x03" },
   ], [binary, "config", "gateway", "--sandbox", path], join(temp, "menuapp-configure-narrow-home"), {
     ATOM_PTY_COLS: "64", ATOM_PTY_ROWS: "26",
   });
-  expect(narrow.tail).toContain("ATOM NEO · Configure");
+  expect(narrow.tail).toContain("ATOM NEO / Configure");
 
   const cleanBack = await driveMenu([
     { wait: "Providers (1)", send: "\x1b" },
-    { wait: "▄▀█", send: "\x03" },
+    { wait: "ATOM NEO / Home", send: "\x03" },
   ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: "100", ATOM_PTY_ROWS: "26" });
-  expect(cleanBack.tail).toContain("▄▀█");
+  expect(cleanBack.tail).toContain("ATOM NEO / Home");
   expect(cleanBack.tail).not.toContain("DISCARD CHANGES?");
 
   const dirtyBack = await driveMenu([
-    { wait: "Theme (edex)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Providers (1)", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "background", send: "\x1b[B\r", keyDelay: 0.08 },
     { wait: "Current: github-dark", delay: 0.3, send: "\x1b" },
-    { wait: "W workspace", delay: 0.3, send: "\x1b" },
+    { wait: "Esc back", delay: 0.3, send: "\x1b" },
     { wait: "DISCARD CHANGES?", delay: 0.2, send: "\x03" },
   ], [binary, "config", "--sandbox", path], home, { ATOM_PTY_COLS: "100", ATOM_PTY_ROWS: "26" });
   expect(dirtyBack.tail).toContain("DISCARD CHANGES?");
@@ -530,9 +539,9 @@ integration("Menu shell stays single-line at 100/64/40 columns", async () => {
 
     const session = await driveMenu([
       { wait: "Session", delay: 0.2, send: "\r", keyDelay: 0.08 },
-      { wait: "Continue", delay: 0.3, send: "\x03" },
+      { wait: "New Chat", delay: 0.3, send: "\x03" },
     ], [binary, "menu", "--sandbox", path], home, { ATOM_PTY_COLS: String(cols), ATOM_PTY_ROWS: "26" });
-    expect(session.tail).toContain("Continue");
+    expect(session.tail).toContain("New Chat");
     expect(session.tail).not.toContain("Home / Session");
     expect(session.tail).toContain(`v${version}`);
 
@@ -559,11 +568,10 @@ integration("unconfigured atom config gateway opens Configure with a notice", as
 integration("unconfigured config saves the workspace and Gateway port without writing before save", async () => {
   const path = emptySandbox("empty-config-save");
   const result = await driveMenu([
-    { wait: "Gateway (clients · port 3000)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Gateway ›", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "Install client package", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
-    { wait: "GATEWAY PORT", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
-    { wait: "Gateway (clients · port 4321)", send: "\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
-    { wait: "Configuration summary:", send: "\r" },
+    { wait: "Save in Configure", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
+    { wait: "Port: 4321", send: "\x1b[B\r", keyDelay: 0.08 },
     { wait: "Review changes before writing.", send: "\r" },
     { wait: "Saved", send: "\x03" },
   ], [binary, "config", "--sandbox", path], join(temp, "empty-config-save-home"));
@@ -585,7 +593,7 @@ integration("failed Core launch returns to the menu for a retry", async () => {
   try {
     const result = await driveMenu([
       { wait: "Session", send: "\r", keyDelay: 0.08 },
-      { wait: "Core Server", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+      { wait: "Core Server", send: "\x1b[B\x1b[B\r", keyDelay: 0.08 },
       { wait: "Start Server", send: "\r" },
       { wait: "Launch failed", send: "\x03" },
     ], [binary, "menu", "--sandbox", path], home);
@@ -600,9 +608,9 @@ integration("missing provider returns to the menu instead of exiting", async () 
   const path = emptySandbox("menuapp-retry-provider");
   const result = await driveMenu([
     { wait: "Session", send: "\r", keyDelay: 0.08 },
-    { wait: "Core Server", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+    { wait: "Core Server", send: "\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "Start Server", send: "\r" },
-    { wait: "provider configuration", send: "\x03" },
+    { wait: "Core requires provider", send: "\x03" },
   ], [binary, "menu", "--sandbox", path], join(temp, "menuapp-retry-provider-home"));
   expect(result.commands).toEqual([]);
   expect(result.tail).toContain("Launch failed");
@@ -632,7 +640,7 @@ integration("Attach 404 returns to the menu for a retry", async () => {
     }));
     const result = await driveMenu([
       { wait: "Session", send: "\r", keyDelay: 0.08 },
-      { wait: "History", send: "\x1b[B\x1b[B\r", keyDelay: 0.08 },
+      { wait: "History", send: "\x1b[B\r", keyDelay: 0.08 },
       { wait: "tui-ghost-se", delay: 0.3, send: "\r" },
       { wait: "Cannot attach Core (404)", send: "\x03" },
     ], [binary, "menu", "--sandbox", path], join(temp, "menuapp-retry-attach-home"));
@@ -670,7 +678,7 @@ integration("MenuApp Backup export writes an archive", async () => {
   const result = await driveMenu([
     { wait: "Session", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "Export", send: "\r" },
-    { wait: "Output path", send: `\x15${archive}\r` },
+    { wait: "path (optional)", send: `\x15${archive}\r` },
     { wait: "Password", send: "\r" },
     { wait: "Export plaintext", send: "\r" },
     { wait: "Exported", send: "\x03" },
@@ -687,9 +695,9 @@ integration("MenuApp History lists sessions and Core Server stops through the co
   try {
     const result = await driveMenu([
       { wait: "Session", send: "\r" },
-      { wait: "History", send: "\x1b[B\x1b[B\r", keyDelay: 0.08 },
-      { wait: session.sessionId.slice(0, 12), send: "\x1b" },
-      { wait: "Core Server", send: "\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
+      { wait: "History", send: "\x1b[B\r", keyDelay: 0.08 },
+      { wait: "Last session", send: "\x1b" },
+      { wait: "Esc back", send: "\x1b[B\r", keyDelay: 0.08 },
       { wait: "Start Server", send: "\x1b[B\r", keyDelay: 0.08 },
       { wait: "Core stopped", send: "\x03" },
     ], [binary, "menu", "--sandbox", path], home);

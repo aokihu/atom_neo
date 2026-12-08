@@ -96,7 +96,7 @@ test("adds OpenRouter Jev during setup and shows Fast in the config Configure pr
       await press("ARROW_DOWN", "ARROW_DOWN");
       expect(frame()).toContain("openrouter-jev/typesafe/jev-1.13");
       await press("ESCAPE");
-      expect(frame()).toContain("ATOM NEO · Configure");
+      expect(frame()).toContain("ATOM NEO / Configure");
     });
     const updated = buildInitialState("config", sandbox);
     expect(updated.profiles.fast).toBe("openrouter-jev/typesafe/jev-1.13");
