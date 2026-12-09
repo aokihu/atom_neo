@@ -14,6 +14,7 @@
 | `src/menu/menu-select.tsx` / `menu-scroll.tsx` | 原生 OpenTUI Select / ScrollBox 唯一封装点 |
 | `src/menu/config-diff.ts` / `menu-diff.tsx` | 白名单 config/`.env` key diff 与 Save/Import 预览确认 |
 | `src/menu/configure-view.tsx` | 扁平 Configure、左导航/右详情、wizard 菜单项与 `describeSelection` |
+| `src/components/ConfigForm.tsx` | Profiles、Decisions、Providers、Gateway 实例的通用字段表单，使用原生 Select 展开候选并在确认或取消后恢复字段焦点 |
 | `src/menu/menu-types.ts` | `MenuActions` / `SessionSummary` / `MenuLaunch` 注入契约 |
 | WorkspacePicker | Input + ScrollBox autocomplete；Home / Configure 菜单 / Gateway clients+actions 的 `W` 修改当前进程 workspace；fzf 可选，缺失时本地建议/手动输入 fallback；不持久化 |
 | `src/menu/session-view.tsx` / `history-view.tsx` / `core-server-view.tsx` | Session 内嵌 History（最近会话、删除确认与 attached 保护）、Core Server |

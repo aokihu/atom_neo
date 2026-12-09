@@ -56,6 +56,7 @@ export function buildConfigUpdate(existing: Record<string, any>, state: WizardSt
 
   const merged: Record<string, any> = { ...existing };
   merged.providerProfiles = { ...(existing.providerProfiles ?? {}), ...state.profiles };
+  if (state.profiles.fast === undefined && Object.hasOwn(state.profiles, "fast")) delete merged.providerProfiles.fast;
   if (Object.keys(state.decisionMode).length > 0) {
     merged.decisionMode = { ...(existing.decisionMode ?? {}), ...state.decisionMode };
   }

@@ -504,6 +504,11 @@ test("offline load exposes a config-only instance for secret entry, register, an
   expect(modal.frame()).not.toContain("Start");
 
   await modal.press("ARROW_DOWN", "RETURN");
+  expect(modal.frame()).toMatch(/Mode\s+▌longpoll\s+▾/);
+  await modal.press("RETURN", "ARROW_DOWN");
+  expect(modal.frame()).toMatch(/longpoll\s+✓/);
+  await modal.press("RETURN");
+  expect(modal.frame()).toMatch(/Mode\s+▌webhook\s+▾/);
   await modal.press("ARROW_DOWN", "RETURN");
   await modal.type("123:telegram-secret");
   expect(modal.frame()).toContain("••••••");
@@ -511,6 +516,7 @@ test("offline load exposes a config-only instance for secret entry, register, an
   await modal.press("RETURN", "TAB", "RETURN");
   await modal.settle();
   expect(modal.frame()).toContain("Saved echo-bot; configured, not registered");
+  expect(listInstances(dir).find(instance => instance.id === "echo-bot")?.clientArgs?.mode).toBe("webhook");
 
   writeRuntime(dir, server.url.toString());
   await modal.press("ARROW_DOWN", "RETURN");

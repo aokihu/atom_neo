@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import type { ScrollBoxRenderable } from "@opentui/core";
+import { useState } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { FieldInput, ModalActionBar, useTheme } from "@atom-neo/tui-kit";
 import type { ModalAction } from "@atom-neo/tui-kit";
@@ -9,18 +8,18 @@ import { MenuEditorList } from "../menu/menu-editor-list";
 import { addModel, isDecisionEndpoint, parseContextLimit, removeModelAt } from "../wizard-logic";
 import type { PendingEdit } from "../wizard/wizard-edit";
 import { SecretFieldInput } from "./SecretFieldInput";
-import { ProviderFieldRow } from "./ProviderFieldRow";
+import { APPLY_ACTION, CANCEL_ACTION, ConfigForm } from "./ConfigForm";
+import type { ConfigField } from "./ConfigForm";
 
 type Field = "models" | "model" | "endpoint" | "context" | "env" | "key";
 
-const CANCEL: ModalAction = { key: "cancel", label: "Cancel", role: "cancel" };
-const APPLY: ModalAction = { key: "apply", label: "Apply", variant: "primary" };
 const REMOVE: ModalAction = { key: "remove", label: "Remove…", variant: "danger" };
 const CONFIRM_REMOVE: ModalAction = { key: "confirm-remove", label: "Remove", role: "destructive" };
 
-export function ProviderEditor({ pending, width, removal, onApply, onCancel }: {
+export function ProviderEditor({ pending, width, removal, onApply, onCancel, focused = true }: {
   pending: PendingEdit;
   width: number;
+  focused?: boolean;
   removal?: { issues: string[]; onConfirm: () => void };
   onApply: (pending: PendingEdit) => boolean;
   onCancel: () => void;
@@ -33,30 +32,33 @@ export function ProviderEditor({ pending, width, removal, onApply, onCancel }: {
   const [error, setError] = useState("");
   const [actionIndex, setActionIndex] = useState(-1);
   const [removing, setRemoving] = useState(false);
-  const scroll = useRef<ScrollBoxRenderable>(null);
   const { height } = useTerminalDimensions();
   const jev = edit.type === "jev";
   const localOllama = pending.id === "ollama" && /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\/v1\/?$/i.test(edit.baseUrl ?? "");
   const actions = removing
-    ? removal?.issues.length ? [CANCEL] : [CANCEL, CONFIRM_REMOVE]
-    : removal ? [REMOVE, CANCEL, APPLY] : [CANCEL, APPLY];
+    ? removal?.issues.length ? [CANCEL_ACTION] : [CANCEL_ACTION, CONFIRM_REMOVE]
+    : removal ? [REMOVE, CANCEL_ACTION, APPLY_ACTION] : [CANCEL_ACTION, APPLY_ACTION];
   const switchField = (next?: Field) => { setError(""); setField(next); };
 
-  const fields = [
-    { label: "Type", value: jev ? "Jev" : "LLM", activate: () => setEdit({ ...edit, type: jev ? "llm" as const : "jev" as const }) },
-    { label: "Models", value: edit.models.join(", ") || "Unset", activate: () => { setModelIndex(0); switchField("models"); } },
+  const fields: ConfigField[] = [
+    { label: "Type", value: jev ? "jev" : "llm", display: jev ? "Jev" : "LLM",
+      choices: [{ value: "llm", label: "LLM" }, { value: "jev", label: "Jev" }],
+      onChoose: value => setEdit(previous => ({ ...previous, type: value === "jev" ? "jev" : "llm" })) },
+    { label: "Models", value: edit.models.join(", ") || "Unset", navigate: true,
+      onEdit: () => { setModelIndex(0); switchField("models"); } },
     { label: jev ? "Decisions endpoint" : "Base URL", value: edit.baseUrl ? redactDiagnosticText(sanitizeBaseUrl(edit.baseUrl)) : "Default",
-      activate: () => switchField("endpoint") },
+      onEdit: () => switchField("endpoint") },
     ...(!jev ? [
-      { label: "Thinking", value: edit.thinking, activate: () => {
-        const next = (THINKING_MODES.indexOf(edit.thinking) + 1) % THINKING_MODES.length;
-        setEdit({ ...edit, thinking: THINKING_MODES[next]! });
-      } },
-      { label: "Context tokens", value: String(edit.contextLimit ?? "Default"), activate: () => switchField("context") },
+      { label: "Thinking", value: edit.thinking, choices: THINKING_MODES.map(value => ({ value })),
+        onChoose: (value: string) => {
+          const thinking = THINKING_MODES.find(mode => mode === value);
+          if (thinking) setEdit(previous => ({ ...previous, thinking }));
+        } },
+      { label: "Context tokens", value: String(edit.contextLimit ?? "Default"), onEdit: () => switchField("context") },
     ] : []),
-    { label: "Environment", value: edit.apiKeyEnv || "Unset", activate: () => switchField("env") },
+    { label: "Environment", value: edit.apiKeyEnv || "Unset", onEdit: () => switchField("env") },
     { label: "API Key", value: edit.apiKey ? "Configured" : localOllama ? "Optional" : "Unset",
-      configured: Boolean(edit.apiKey), activate: () => switchField("key") },
+      configured: Boolean(edit.apiKey), onEdit: () => switchField("key") },
   ];
 
   function apply() {
@@ -86,12 +88,8 @@ export function ProviderEditor({ pending, width, removal, onApply, onCancel }: {
     } else onCancel();
   }
 
-  useEffect(() => {
-    if (!field && !removing) scroll.current?.scrollChildIntoView(`provider-field-${selected}`);
-  }, [selected, field, removing, width, height]);
-
   useKeyboard(event => {
-    if (event.ctrl || event.meta) return;
+    if (!focused || event.ctrl || event.meta) return;
     const { name } = event;
     if (field === "models") {
       if (name === "escape" || name === "left") switchField();
@@ -101,29 +99,18 @@ export function ProviderEditor({ pending, width, removal, onApply, onCancel }: {
       }
       return;
     }
-    if (field) return;
-    if (name === "escape") { activate(CANCEL); return; }
-    if (actionIndex >= 0) {
-      if (name === "return" || name === "enter") activate(actions[actionIndex]!);
-      else if (!removing && (name === "tab" || name === "up")) setActionIndex(-1);
-      else if (name === "left" || name === "right" || name === "tab") {
-        const delta = name === "left" || event.shift ? -1 : 1;
-        setActionIndex((actionIndex + delta + actions.length) % actions.length);
-      }
-      return;
+    if (!removing) return;
+    if (name === "escape") activate(CANCEL_ACTION);
+    else if (name === "return" || name === "enter") activate(actions[actionIndex]!);
+    else if (name === "left" || name === "right" || name === "tab") {
+      const delta = name === "left" || event.shift ? -1 : 1;
+      setActionIndex((actionIndex + delta + actions.length) % actions.length);
     }
-    if (name === "tab") setActionIndex(actions.length - 1);
-    if (name === "left") onCancel();
-    if (name === "up" || name === "down") {
-      const delta = (name === "up" ? -1 : 1) * (event.shift ? 5 : 1);
-      setSelected((selected + delta + fields.length) % fields.length);
-    }
-    if (name === "return" || name === "enter") { setError(""); fields[selected]?.activate(); }
   });
 
   if (field === "models") return (
     <>
-      <MenuEditorList focused width={width} title="Models"
+      <MenuEditorList focused={focused} width={width} title="Models"
         rows={[...edit.models, "Add model", "Back to fields"]}
         height={Math.min(8, edit.models.length + 2)}
         selected={modelIndex} onSelectionChange={setModelIndex} onActivate={index => {
@@ -178,24 +165,22 @@ export function ProviderEditor({ pending, width, removal, onApply, onCancel }: {
     );
   }
 
+  if (!removing) return (
+    <ConfigForm title={pending.id} fields={fields} width={width} focused={focused} error={error}
+      actions={actions} onAction={activate} onBack={onCancel} selected={selected} onSelectionChange={setSelected} />
+  );
+
   return (
     <>
       <text fg={colors.text.bright} wrapMode="none" truncate flexShrink={0}>
-        {removing ? `Remove ${pending.id}?` : pending.id}
+        {`Remove ${pending.id}?`}
       </text>
-      <scrollbox key={removing ? "confirmation" : "fields"} ref={scroll} flexGrow={1} minHeight={1} scrollY>
-        {removing ? (
-          removal?.issues.length
-            ? removal.issues.map(issue => <text key={issue} fg={colors.status.warning}>{issue}</text>)
-            : <text fg={colors.text.secondary}>Remove from the Configure draft. Save to write the change. Stored credentials are kept.</text>
-        ) : fields.map((item, index) => (
-          <ProviderFieldRow id={`provider-field-${index}`} key={item.label} {...item} width={width}
-            active={selected === index && actionIndex < 0}
-            onPress={() => { setError(""); setSelected(index); setActionIndex(-1); item.activate(); }} />
-        ))}
+      <scrollbox flexGrow={1} minHeight={1} scrollY>
+        {removal?.issues.length
+          ? removal.issues.map(issue => <text key={issue} fg={colors.status.warning}>{issue}</text>)
+          : <text fg={colors.text.secondary}>Remove from the Configure draft. Save to write the change. Stored credentials are kept.</text>}
       </scrollbox>
-      {error ? <text fg={colors.status.error} flexShrink={0}>{error}</text> : null}
-      <ModalActionBar pane compact={height < 21} actions={actions} selectedIndex={actionIndex} onActivate={activate} />
+      <ModalActionBar pane compact={height < 23} actions={actions} selectedIndex={actionIndex} focused={focused} onActivate={focused ? activate : undefined} />
     </>
   );
 }

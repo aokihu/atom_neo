@@ -1,12 +1,14 @@
 # Atom Neo Configure UI 统一设计计划
 
-2026-12-08 · 设计待确认
+2026-12-08 · 已确认实施
 
 ## 目标与适用范围
 
 让用户从界面上辨认哪些值可选择、哪些需要输入、哪些会打开下一层，以及每个操作会在何时生效。沿用已确认的石墨色背景、居中细边框、双栏布局和等宽字体。覆盖 `atom menu → Configure` 和 `atom config` 共用的设置界面，以及其进入的 Providers 与 Gateway 管理流程。
 
 本计划在 [终端菜单改版计划](./atom_neo_2026-12-04_terminal_menu_redesign_plan.md) 的基础上细化 Configure 规格。两份设计对 Configure 控件与交互描述有差异时，以本文为准。运行现状见 [启动菜单](./startup-menu.md) 与 [Gateway Client 契约](../communication/gateway-client-design.md)。
+
+实施依据见 [文件与示例](./atom_neo_2026-12-08_configure_ui_design_code_and_file.md) 和 [组件与焦点关系](./atom_neo_2026-12-08_configure_ui_design_graph.md)。
 
 ## 页面层级
 
@@ -31,7 +33,7 @@ Providers 和 Gateway 是需要独立管理上下文的三级页。页内编辑�
 
 | 控件 | 字段末尾或状态标记 | 行为 |
 |---|---|---|
-| 下拉选择 | 收起 `▾`，展开 `▴` | 从已知值中选一项。列表贴在值区域下方，`✓` 标记当前值 |
+| 下拉选择 | 收起 `▾`，展开 `▴` | 从已知值中选一项。浮层与值栏对齐，优先向下展开，空间不足时可向上展开。`✓` 标记当前值，字段和按钮保持原位 |
 | 导航入口 | `›` | 打开管理页或右栏子视图，例如 Providers 内的 Models |
 | 文本与数字输入 | 静态值无尾部符号，进入编辑后显示光标 | Base URL、Context tokens、环境变量、Gateway port、目录与实例 ID |
 | 凭据输入 | `Configured`、`Unset` 或固定宽度遮罩 | API Key、Bot Token、Webhook Secret 等走遮罩输入 |
@@ -110,7 +112,7 @@ Providers 和 Gateway 是需要独立管理上下文的三级页。页内编辑�
 | 场景 | 通过条件 |
 |---|---|
 | 静态辨识 | 所有有固定选项的下拉字段都有右侧箭头。Models 显示导航符号。输入框、只读值与常驻列表能直接区分 |
-| 展开与关闭 | 键盘和鼠标均可打开。长列表可滚动，当前值与焦点可同时识别。Enter 选定、Esc 取消，关闭后焦点停在原字段 |
+| 展开与关闭 | 键盘和鼠标均可打开。浮层覆盖相邻值栏，展开与收起时字段和按钮行坐标一致。长列表可滚动，当前值与焦点可同时识别。Enter 选定、Esc 取消，关闭后焦点停在原字段 |
 | 值与草稿 | 未确认选项不改变字段。Cancel 不采纳本次表单改动。Apply 后跨页保留，外层 Save 写盘。Fast 从显式模型改为 Use Basic 后重新打开仍正确 |
 | Provider 管理 | 预设列表可浏览，Use preset 与 Cancel 等高。受引用的 Provider 有移除提示。密钥输入与保存差异不显示明文 |
 | Gateway | 模拟安装有明确提示且不产生真实实例。Dev 加载与打包可达。Telegram 枚举可选。端口只有一处可编辑，非法值留在原字段，合法值经外层 Save 持久化 |

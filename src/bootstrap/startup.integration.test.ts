@@ -572,7 +572,7 @@ integration("unconfigured config saves the workspace and Gateway port without wr
     { wait: "Install client package", send: "\x1b[B\x1b[B\x1b[B\x1b[B\r", keyDelay: 0.08 },
     { wait: "Save in Configure", send: "\x1b[F\x7f\x7f\x7f\x7f4321\r" },
     { wait: "Port: 4321", send: "\x1b[B\r", keyDelay: 0.08 },
-    { wait: "Review changes before writing.", send: "\r" },
+    { wait: "gateway.port: 4321", send: "\r" },
     { wait: "Saved", send: "\x03" },
   ], [binary, "config", "--sandbox", path], join(temp, "empty-config-save-home"));
   expect(result.commands).toEqual([]);

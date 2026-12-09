@@ -102,7 +102,7 @@ function ProviderManager({ state, allowJev, chrome, onApply, onRemove, onBack }:
             }} />
         );
         if (pending) return (
-          <ProviderEditor pending={pending} width={width}
+          <ProviderEditor pending={pending} width={width} focused={!chrome.suspended}
             removal={!pending.isNew && onRemove ? {
               issues: providerRemovalIssues(state, pending.id),
               onConfirm: () => {

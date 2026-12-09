@@ -50,7 +50,6 @@ export function MenuHome({ workspace, gateway, core, suspended = false, onWorksp
       items={ITEMS}
       suspended={suspended}
       mouseNavigation
-      statusInPane
       onSelect={onSelect}
       onBack={onBack}
       hint="↑/↓ move · Enter open · W workspace · C copy · Esc quit"

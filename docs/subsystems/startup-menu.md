@@ -61,7 +61,8 @@ atom config gateway [--sandbox <path>]
 - 启动失败重试时使用最后一次 launch 选择的 workspace 重新打开 MenuApp，不回退到原始 `args.sandbox`。
 - MenuScreen 统一使用左右分栏：`>=80` 列左侧导航、右侧 preview；`64–79` 列单列并内联 detail；`<64` 列隐藏 detail。列表使用 OpenTUI 原生 `Select`（`▶` 选中、滚动指示、wrap、`Shift+↑/↓` 快移），替代手写 10 行窗口；单列仍把 detail 折进单行，窄屏隐藏 description。
 - 右侧 preview、History 等长内容通过 `MenuScroll`（原生 `ScrollBox`）承载，滚轮可用；需要键盘翻页时再显式聚焦。
-- Home 左栏集中呈现 Session、Gateway、Configure、Backup、Quit，支持方向键、鼠标悬停和点击。右栏显示当前入口的说明，以及唯一一组 Gateway 和 Core 状态。窄屏下状态移至列表上方，菜单回到原生 Select。
+- Home、Session 和其他传入服务状态的 MenuScreen 共用一行 Gateway 与 Core 状态。宽屏与窄屏都放在 workspace 下方的分隔线之后、导航之前，与标题左侧对齐。
+- Home 左栏集中呈现 Session、Gateway、Configure、Backup、Quit，支持方向键、鼠标悬停和点击。右栏显示当前入口的说明。窄屏菜单使用原生 Select。
 - Configure 使用同一个 MenuScreen/预览逻辑。`W` 打开共享 WorkspacePicker；路径变化先显示 `Switch workspace? Unsaved Configure changes will be discarded.`。Confirm 更新 workspace 并重挂载 WizardApp/加载新 workspace，Cancel 保留原 workspace 与 wizard state；路径未变化直接关闭 Picker。
 - 配置模式只有 embedded WizardApp；独立 `startWizard` 仅用于 first-run。
 - `createMenuActions` 严格只读配置：`config.json` 缺失时 theme=edex、Gateway port=3000，不创建目录或文件。
@@ -94,10 +95,10 @@ atom config gateway [--sandbox <path>]
 - Gateway clients/actions 中按 `W` 打开 WorkspacePicker；路径变化后更新 workspace 并重挂载 `GatewayModal`，重新加载 clients/status。忙碌操作和表单视图不响应 `W`。
 - Configure 内嵌的 GatewayModal 属于 wizard 表单视图，不响应 `W`；只有 Home/Configure 菜单页、顶级 Gateway 或 `atom config gateway` 的 clients+actions 响应。
 - 已删除 `WorkspaceGate` / Change workspace / Gateway 内 Workspace 输入。
-- Configure 由 embedded WizardApp 承载。Model Profiles、Decisions 和 Theme 在右栏预览，`Enter` 或 `→` 将焦点移到右栏，`←` 或 `Esc` 返回左栏。Profiles 和 Decisions 的 Apply 更新草稿，Theme 的 Enter 应用预览配色。Providers 与 Gateway 使用独立管理页，返回时恢复 Configure 的选中项。
-- Providers 在右栏分列显示字段名和值。Add Provider 提供预设与自定义端点。底部 Apply 和 Remove 更新 Configure 草稿，Remove 会检查模型档位引用。Configure Save 预览新增、修改和删除的配置，API Key 使用遮罩输入，移除 Provider 时保留已有凭据。
+- Configure 由 embedded WizardApp 承载。Model Profiles、Decisions 和 Theme 在右栏预览，`Enter` 或 `→` 将焦点移到右栏，`←` 或 `Esc` 返回左栏。Profiles 与 Decisions 按 `Enter` 展开带 `▾` 的选择字段，确认选项后回到原字段，Apply 更新草稿。Theme 的 `Enter` 或 Apply 应用预览配色。Providers 与 Gateway 使用独立管理页，返回时恢复来源焦点。
+- Providers 在右栏分列显示字段名和值。Type 与 Thinking 使用下拉，Models 打开右栏模型管理。Add Provider 提供预设与自定义端点。底部 Apply 和 Remove 更新 Configure 草稿，Remove 会检查模型档位引用。Configure Save 预览新增、修改和删除的配置，API Key 使用遮罩输入，移除 Provider 时保留已有凭据。
 - Configure → Save 在写入前显示白名单 unified diff（`<diff>`）；无可见变化时直接写入，Cancel 返回 Configure 且不写盘。确认后提交 `config.json` / `.env`，停留 Configure 并显示 `Saved`；Back/Esc 无未保存修改时直接返回 Home；有未保存修改时显示 `DISCARD CHANGES?`，Cancel 保留、Discard 返回 Home。保存使用**预览时的 config.json 快照**；预览后对 config.json 的外部修改会被快照覆盖/丢弃，需要重新预览才能包含这些修改。Diff 只包含 theme、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/source/stdio）、transport.maxOutputTokens；baseUrl 去掉凭据/query/hash，`.env` 只显示 key 名。
-- `GatewayModal` / `GatewayInstanceForm` 与 `atom gateway` CLI actions 复用，不复制表单。
+- `GatewayModal` / `GatewayInstanceForm` 与 `atom gateway` CLI actions 复用。实例表单根据 manifest 用下拉呈现枚举，Save client 单独保存实例。目录安装界面在 Fake API 下显示 Simulate install。
 - 端口的唯一编辑入口是 Configure → Gateway → Gateway port。接受 1–65535，Enter 更新 Configure 草稿，Save 确认后合并写入 `config.json`，重启 Gateway 后生效。损坏的 `config.json` 返回内联错误。
 - 安装/加载/保存不自动 start；Register/Start 需显式操作。
 

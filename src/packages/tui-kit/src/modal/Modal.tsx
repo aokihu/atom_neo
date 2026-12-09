@@ -264,7 +264,10 @@ export function Modal({
         <ModalActionBar
           actions={actions}
           selectedIndex={selectedIndex}
-          focused={!isList || actionFocus}
+          focused={interactive && (!isList || actionFocus)}
+          pane={page}
+          compact={page && screenHeight < 23}
+          onActivate={page && interactive ? action => onAction?.(action.key, action) : undefined}
         />
         {hint && (
           <box flexShrink={0} paddingTop={page ? 0 : 1} border={page ? ["top"] : undefined} borderColor={page ? colors.border.default : undefined}>

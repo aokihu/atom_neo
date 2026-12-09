@@ -149,7 +149,7 @@ async function mountNode(element: ReactNode) {
   return { frame: setup.captureCharFrame };
 }
 
-test("Home uses one graphite header and shows status in the right pane", async () => {
+test("Home uses one graphite header with a single service status row", async () => {
   const app = await mount();
   const frame = app.frame();
   expect(frame).toContain("ATOM NEO / Home");
@@ -157,7 +157,7 @@ test("Home uses one graphite header and shows status in the right pane", async (
   expect(frame).toContain("▌ Session");
   for (const item of ["Gateway", "Configure", "Backup", "Quit"]) expect(frame).toContain(item);
   expect(frame).toContain("Start a chat, browse history, or manage Core.");
-  expect(frame).toContain("Service status");
+  expect(frame).not.toContain("Service status");
   expect((frame.match(/ATOM NEO/g) ?? [])).toHaveLength(1);
   expect((frame.match(/Gateway:/g) ?? [])).toHaveLength(1);
   const lines = frame.split("\n");
@@ -231,7 +231,7 @@ test("breadcrumbFor only returns parent context not represented by the title", (
   expect(pageTitleFor({ name: "core-server" })).toBe("Session / Core Server");
 });
 
-test.each([100, 80, 64, 40])("Home keeps a title, version, workspace, and service status at %i columns", async (width) => {
+test.each([100, 80, 64, 40])("Home and Session align their service status and headers at %i columns", async (width) => {
   const app = await mount({ version: "1.2.3", width, height: width === 40 ? 18 : 24 });
   const frame = app.frame();
   const lines = frame.split("\n");
@@ -240,8 +240,17 @@ test.each([100, 80, 64, 40])("Home keeps a title, version, workspace, and servic
   expect(lines[title + 1]).toContain("workspace:");
   expect(lines.filter(line => line.includes("workspace:"))).toHaveLength(1);
   expect(lines.filter(line => line.includes("Gateway:"))).toHaveLength(1);
-  expect(frame.includes("Service status")).toBe(width >= 80);
+  expect(lines[title + 2]).toMatch(/─+/);
+  const statusRow = title + 3;
+  expect(lines[statusRow]).toMatch(/Gateway: offline\s+Core: offline/);
+  expect(lines[statusRow]!.indexOf("Gateway:")).toBe(lines[title + 1]!.indexOf("workspace:"));
   expect(frame).toContain("Esc quit");
+
+  await app.press("RETURN");
+  const session = app.frame().split("\n");
+  expect(session[title]).toContain("ATOM NEO / Session");
+  expect(session[statusRow]).toBe(lines[statusRow]);
+  expect(session.filter(line => line.includes("Gateway:"))).toHaveLength(1);
 });
 
 function assertTitleOwnsContext(frame: string, title: string, absentCrumb: string) {
@@ -531,7 +540,7 @@ test("Provider removal checks references and persists with Configure Save", asyn
   await app.press("ARROW_RIGHT", "RETURN", "ESCAPE");
   await app.press("ESCAPE");
   await openConfigureItem(app, "Model Profiles");
-  await app.press("RETURN", "TAB", "RETURN");
+  await app.press("RETURN", "ARROW_DOWN", "RETURN", "TAB", "RETURN");
   await openConfigureItem(app, "Providers");
   await app.press("RETURN", "TAB", "ARROW_LEFT", "ARROW_LEFT", "RETURN");
   expect(app.frame()).toContain("Stored credentials are kept.");
@@ -555,18 +564,27 @@ test("Configure edits Model Profiles and Decisions in the right pane", async () 
   const configPath = join(sandbox, "config.json");
   const config = JSON.stringify({ version: 2, providers: {
     deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["local-a", "local-b"] },
-  }, providerProfiles: { advanced: "deepseek/local-a", balanced: "deepseek/local-a", basic: "deepseek/local-a" } });
+  }, providerProfiles: { advanced: "deepseek/local-a", balanced: "deepseek/local-a", basic: "deepseek/local-a", fast: "deepseek/local-a" } });
   writeFileSync(configPath, config);
   const app = await mount({ sandbox, initialRoute: "configure" });
   await app.press("ARROW_DOWN", "ARROW_RIGHT", "RETURN");
-  expect(app.frame()).toContain("Advanced: deepseek/local-b");
+  expect(app.frame()).toMatch(/Advanced\s+▌deepseek\/local-a\s+▴/);
+  expect(app.frame()).toMatch(/deepseek\/local-a\s+✓/);
+  await app.press("ARROW_DOWN");
+  expect(app.frame()).toMatch(/▶ deepseek\/local-b/);
   await app.press("ESCAPE");
-  expect(app.frame()).toContain("Advanced: deepseek/local-a");
-  await app.press("RETURN", "RETURN", "TAB", "RETURN");
-  expect(app.frame()).toContain("Advanced: deepseek/local-b");
+  expect(app.frame()).toMatch(/Advanced\s+▌deepseek\/local-a\s+▾/);
+  await app.press("RETURN", "ARROW_DOWN", "RETURN");
+  expect(app.frame()).toMatch(/Advanced\s+▌deepseek\/local-b\s+▾/);
+  await app.press("ESCAPE");
+  expect(app.frame()).toMatch(/Advanced\s+deepseek\/local-a\s+▾/);
+  await app.press("RETURN", "RETURN", "ARROW_DOWN", "RETURN", "TAB", "RETURN");
+  expect(app.frame()).toMatch(/Advanced\s+deepseek\/local-b\s+▾/);
 
-  await app.press("ARROW_DOWN", "RETURN", "ARROW_DOWN", "RETURN", "TAB", "RETURN");
-  expect(app.frame()).toContain("Prediction: jev");
+  await app.press("ARROW_DOWN", "RETURN", "RETURN", "ARROW_UP", "RETURN");
+  expect(app.frame()).toMatch(/Fast model\s+▌Use Basic\s+▾/);
+  await app.press("ARROW_DOWN", "RETURN", "ARROW_UP", "RETURN", "TAB", "RETURN");
+  expect(app.frame()).toMatch(/Prediction\s+Jev\s+▾/);
   expect(readFileSync(configPath, "utf8")).toBe(config);
 
   await openConfigureItem(app, "Save");
@@ -574,7 +592,56 @@ test("Configure edits Model Profiles and Decisions in the right pane", async () 
   await app.press("RETURN");
   const saved = JSON.parse(readFileSync(configPath, "utf8"));
   expect(saved.providerProfiles.advanced).toBe("deepseek/local-b");
+  expect(saved.providerProfiles.fast).toBeUndefined();
   expect(saved.decisionMode.prediction).toBe("jev");
+});
+
+test("Configure floats a one-option dropdown over the next value without moving the form", async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-dropdown-overlay-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({
+    providers: { deepseek: { models: ["local"] } },
+    providerProfiles: { balanced: "deepseek/local", basic: "deepseek/basic-legacy" },
+  }));
+  const app = await mount({ sandbox, initialRoute: "configure" });
+  await app.press("ARROW_DOWN", "RETURN", "ARROW_DOWN");
+  const collapsed = app.frame().split("\n");
+  const balanced = collapsed.findIndex(line => line.includes("Balanced"));
+  const basic = collapsed.findIndex(line => line.includes("Basic"));
+  const apply = collapsed.findIndex(line => line.includes("Apply"));
+  expect(collapsed[basic]).toContain("deepseek/basic-legacy");
+
+  await app.clickMouse(collapsed[balanced]!.indexOf("▾"), balanced);
+  const open = app.frame().split("\n");
+  expect(open[balanced]).toContain("▴");
+  expect(open[basic]).toMatch(/Basic\s+▶ deepseek\/local\s+✓/);
+  expect(open[apply]).toBe(collapsed[apply]);
+
+  await app.press("ESCAPE");
+  expect(app.frame().split("\n")[basic]).toBe(collapsed[basic]);
+});
+
+test.each([[100, 34], [80, 24], [64, 24], [40, 18]])("Configure keeps the last profile dropdown and actions visible at %ix%i", async (width, height) => {
+  const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-dropdown-size-"));
+  tempDirs.push(sandbox);
+  writeFileSync(join(sandbox, "config.json"), JSON.stringify({
+    providers: { deepseek: { models: ["alpha-model", "beta-model", "charlie-model", "delta-model", "echo-model", "foxtrot-model"] } },
+    providerProfiles: { basic: "deepseek/alpha-model" },
+  }));
+  const app = await mount({ sandbox, initialRoute: "configure", width, height });
+  await app.press("ARROW_DOWN", "RETURN", "ARROW_DOWN", "ARROW_DOWN");
+  const collapsed = app.frame().split("\n");
+  const basic = collapsed.findIndex(line => line.includes("Basic"));
+  const apply = collapsed.findIndex(line => line.includes("Apply"));
+  await app.press("RETURN", "ARROW_DOWN");
+  const open = app.frame().split("\n");
+  const candidate = open.findIndex(line => line.includes("▶ deepseek/beta"));
+  expect(open[basic]).toMatch(/Basic\s+▌.*▴/);
+  expect(open[apply]).toBe(collapsed[apply]);
+  expect(candidate).toBeGreaterThanOrEqual(0);
+  if (height === 18) expect(candidate).toBeLessThan(basic);
+  await app.press("RETURN");
+  expect(app.frame()).toMatch(/Basic\s+▌deepseek\/beta.*▾/);
 });
 
 test.each([100, 80])("Configure Theme previews on move and applies only on Enter at %i columns", async width => {
@@ -815,24 +882,27 @@ async function openGatewayPort(app: Awaited<ReturnType<typeof mount>>) {
   await app.press(...clearInputKeys("3000"));
 }
 
-test("Configure is the only port editor and waits for Save", async () => {
+test.each([[100, 32], [40, 18]])("Configure is the only port editor and waits for Save at %ix%i", async (width, height) => {
   const sandbox = mkdtempSync(join(tmpdir(), "atom-menu-port-draft-"));
   tempDirs.push(sandbox);
   const path = join(sandbox, "config.json");
   const original = JSON.stringify({ gateway: { port: 3000, clients: [], custom: "keep" } });
   writeFileSync(path, original);
-  const app = await mount({ sandbox, initialRoute: "configure" });
+  const app = await mount({ sandbox, initialRoute: "configure", width, height });
   await openGatewayPort(app);
+  expect(app.frame()).toContain("Current port: 3000");
+  expect(app.frame()).toContain("Apply");
   await app.type("65536");
   await app.press("RETURN");
   expect(app.frame()).toContain("Port must be an integer");
   await app.press(...clearInputKeys("65536"));
   await app.type("4321");
-  await app.press("RETURN");
-  expect(app.frame()).toContain("Port: 4321");
+  await app.press("TAB", "RETURN");
   expect(readFileSync(path, "utf8")).toBe(original);
   await openConfigureItem(app, "Save");
   expect(app.frame()).toContain("Review changes before writing.");
+  await app.press("END");
+  expect(app.frame()).toContain("gateway.port: 4321");
   await app.press("RETURN");
   expect(JSON.parse(readFileSync(path, "utf8")).gateway).toEqual({ port: 4321, clients: [], custom: "keep" });
 });

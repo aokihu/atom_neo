@@ -84,6 +84,7 @@ export function WizardApp({ sandboxPath, mode, initialView, gatewayActions, onCo
       {save.diff ? (
         <MenuDiffConfirm
           title="Configure"
+          heading="Review changes"
           workspace={sandboxPath}
           error={save.error}
           diff={save.diff}

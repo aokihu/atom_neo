@@ -24,13 +24,13 @@
 
 | 页面 | 导航区 | 上下文区 |
 | --- | --- | --- |
-| Home | `Session`、`Gateway`、`Configure`、`Backup`、`Quit`。默认焦点 `Session` | 随焦点显示一句操作说明。宽屏时在下方显示唯一一组 Gateway/Core 状态，例如 `Gateway  Offline` 与 `Core  Offline` |
+| Home | `Session`、`Gateway`、`Configure`、`Backup`、`Quit`。默认焦点 `Session` | 随焦点显示一句操作说明 |
 | Session | `New Chat`、`History`、`Core Server`、`Back` | 左栏选中 History 时，右栏直接显示会话 ID、最近打开时间、状态和 Refresh。最近使用的 TUI 会话排在首行，同行标记 `Last session`。选中其他菜单项时，右栏显示对应说明 |
 | Gateway Clients | 显示已有 client、`Refresh`、`Install client package`、`Load client directory`、`Export client package` 和 `Back`。普通模式下开发操作显示启用说明。端口仅在 Configure 内的 Gateway 页面可编辑 | 明确显示加载、空列表、离线、请求失败。离线配置项可继续编辑。目录安装入口读取 Client API，选中包和版本后执行安装动作 |
 | Configure | `Providers (n) ›`、`Model Profiles`、`Decisions`、`Theme`、`Gateway ›`、`Save`、`Back` | Providers、Gateway 显示摘要并进入管理页。Model Profiles、Decisions、Theme 可在本页右栏编辑。Save 打开就地确认，Back 返回 Home |
 | Backup | `Export`、`Import`、`Back` | Export 显示 `Includes config.json and .env.` 和 `A password encrypts the archive. Unencrypted export requires confirmation.`。Import 显示 `.atombak` 格式和恢复前的变更预览提示 |
 
-页面统一使用 `ATOM NEO / <Page>`、右对齐版本号和相同的正文起始位置。第三级标题体现入口，例如 `ATOM NEO / Session / Core Server`。窄屏优先保留末级标题和版本号，折叠父级名称，长 workspace 路径使用中部省略。Gateway 和 Session 将影响当前操作的服务状态放在预览区，窄屏移到列表之前。Configure 和 Backup 把对应的状态或提示留给当前选项。
+页面统一使用 `ATOM NEO / <Page>`、右对齐版本号和相同的正文起始位置。第三级标题体现入口，例如 `ATOM NEO / Session / Core Server`。窄屏优先保留末级标题和版本号，折叠父级名称，长 workspace 路径使用中部省略。Home 与 Session 的 Gateway/Core 状态统一位于 workspace 分隔线下方、导航上方。Gateway Clients 的实例状态和操作反馈随当前项显示。
 
 ### Session 内的 History
 

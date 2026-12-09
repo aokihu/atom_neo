@@ -15,6 +15,7 @@
 | [bootstrap.md](./overview/bootstrap.md) | 启动序列、初始化顺序 | 理解启动流程 |
 | [startup-menu.md](./subsystems/startup-menu.md) | OpenTUI MenuApp：Home/Session/Gateway/Configure/Backup、workspace、History/Core Server、非 TTY 拒绝 | 修改 menu/config 入口 |
 | [Configure UI 统一设计计划](./subsystems/atom_neo_2026-12-08_configure_ui_design_plan.md) | Configure 页面层级、下拉与焦点、Provider 与 Gateway 管理、草稿与保存 | 审阅 Configure 改版和验收场景 |
+| [Configure UI 实施文件](./subsystems/atom_neo_2026-12-08_configure_ui_design_code_and_file.md) · [组件关系](./subsystems/atom_neo_2026-12-08_configure_ui_design_graph.md) | 通用表单、页面接入、焦点与保存流程 | 实施和验证 Configure 改版 |
 | [atom_neo_2026-12-04_terminal_menu_redesign_plan.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_plan.md) | 石墨双栏视觉规格，包含 Home、四个二级入口和第三级操作流程 | 审阅菜单设计稿和验收场景 |
 | [atom_neo_2026-12-04_terminal_menu_redesign_code_and_file.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_code_and_file.md) | 终端菜单视觉改造的文件范围、组件复用与代码示例 | 审阅实施范围 |
 | [atom_neo_2026-12-04_terminal_menu_redesign_graph.md](./subsystems/atom_neo_2026-12-04_terminal_menu_redesign_graph.md) | 终端菜单视觉改造的组件关系、回调与焦点流向 | 审阅交互和实现边界 |

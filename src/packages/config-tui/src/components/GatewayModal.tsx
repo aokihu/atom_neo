@@ -304,7 +304,8 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     );
     if (view === "port" && onSubmit) return (
       <>
-        <FieldInput label="Gateway port" value={String(port)} placeholder="1–65535" error={error}
+        <text fg={colors.text.secondary} wrapMode="none" truncate flexShrink={0}>Current port: {port} · 1–65535</text>
+        <FieldInput label="Gateway port" value={String(port)} placeholder="1–65535" error={error} confirmLabel="Apply"
           onSubmit={text => {
             const parsed = parsePort(text);
             if (parsed === undefined) { setError("Port must be an integer between 1 and 65535"); return; }
@@ -316,7 +317,9 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
             setNotice("Port updated in Configure draft");
           }}
           onCancel={backToClients} />
-        <text fg={colors.text.muted}>Save in Configure, then restart Gateway.</text>
+        {!error || height >= 23 ? (
+          <text fg={colors.text.muted} wrapMode="none" truncate flexShrink={0}>Save in Configure, then restart.</text>
+        ) : null}
       </>
     );
     if (view === "install" && gatewayActions?.catalog) return (
@@ -399,7 +402,8 @@ export function GatewayModal({ sandbox, port, gatewayActions, breadcrumb: breadc
     : view === "actions" ? `↑/↓ actions · Enter run${workspaceHint} · Esc clients`
     : view === "edit" ? "↑/↓ field · Enter edit · Tab actions · Esc back"
     : view === "dev-help" ? "Esc clients"
-    : view === "install" ? "↑/↓ select · Enter install · Esc clients" : "Enter apply · Esc clients";
+    : view === "install" ? "↑/↓ select · Enter install · Tab actions · Esc clients"
+    : view === "port" ? "Enter apply · Tab actions · Esc clients" : "Enter apply · Esc clients";
   return (
     <MenuScreen title="Gateway Clients" workspace={sandbox} breadcrumb={breadcrumb}
       items={items} selectedIndex={clientSelection} onSelectionChange={setClientSelection}

@@ -24,6 +24,8 @@
 
 ## 预览示例
 
+Home 与 Session 传入现有 Gateway/Core 状态。共享 `MenuScreen` 将 `ServiceStatus` 渲染在页头分隔线之后。切换导航项目只更新右栏预览。
+
 Home 的入口定义可以直接驱动预览。`MenuScreen` 已有 `items` 和 `preview` 参数，焦点变化通过已有受控选择路径更新。
 
 ```tsx

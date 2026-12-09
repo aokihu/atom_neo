@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
 import { FieldInput, SelectableRow, useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
-import { MenuEditorList } from "../menu/menu-editor-list";
 import type { EditorPane } from "../menu/menu-editor-list";
 import {
   SECRET_MASK,
@@ -15,6 +13,8 @@ import {
 } from "../gateway-instance-form";
 import type { GatewayInstanceFields } from "../gateway-instance-form";
 import { SecretFieldInput } from "./SecretFieldInput";
+import { CANCEL_ACTION, ConfigForm } from "./ConfigForm";
+import type { ConfigField } from "./ConfigForm";
 
 const ACTIONS: ModalAction[] = [
   { key: "cancel", label: "Back", role: "cancel" },
@@ -64,7 +64,6 @@ export function GatewayInstanceForm({
   const [editing, setEditing] = useState<Editing>(null);
   const entries = Object.entries(fields);
   const configured = new Set(configuredSecrets);
-  const { height } = useTerminalDimensions();
   const editMode = mode === "edit" || (mode === undefined && configured.size > 0);
 
   const clearError = (name: string) => {
@@ -98,11 +97,10 @@ export function GatewayInstanceForm({
     onSubmit(result.values);
   };
 
-  useKeyboard(event => {
-    if (!pane?.focused || event.name !== "escape") return;
-    if (!editing) onCancel();
-    else if (fields[editing.name]?.enum?.length) setEditing(null);
-  });
+  const changeField = (name: string, value: string) => {
+    setDraft(previous => setDraftValue(fields, previous, name, value));
+    clearError(name);
+  };
 
   if (editing) {
     const { name } = editing;
@@ -110,18 +108,12 @@ export function GatewayInstanceForm({
     const current = draft.values[name] ?? "";
     const cancel = () => setEditing(null);
     const apply = (value: string) => {
-      setDraft(previous => setDraftValue(fields, previous, name, value));
-      clearError(name);
+      changeField(name, value);
       cancel();
     };
     const label = `${field.label}${field.required ? " *" : ""}`;
-    const options = field.enum;
+    const options = field.secret ? undefined : field.enum;
     if (options?.length) {
-      if (pane) return (
-        <MenuEditorList {...pane} title={label} rows={options} selected={editing.index}
-          onSelectionChange={index => setEditing({ name, index })}
-          onActivate={index => apply(options[index]!)} />
-      );
       return (
         <Modal open title={`ATOM NEO · ${field.label}`} breadcrumb={breadcrumb} headerRight={versionRight}
           titleTruncate width={56} onClose={cancel} listLength={options.length} selectedListIndex={editing.index}
@@ -153,25 +145,27 @@ export function GatewayInstanceForm({
   }
 
   if (pane) {
-    const rows = entries.map(([name, field]) => {
+    const rows: ConfigField[] = entries.map(([name, field]) => {
       const value = draft.values[name] ?? "";
-      const detail = field.secret ? (value || configured.has(name) ? "•••••• (configured)" : "Unset") : value || "(not set)";
-      return `${field.label}${field.required ? " *" : ""}: ${detail}`;
+      const label = `${field.label}${field.required ? " *" : ""}`;
+      if (!field.secret && field.enum?.length) return {
+        label, value, display: value || "(not set)",
+        choices: field.enum.map(option => ({ value: option })),
+        onChoose: next => changeField(name, next),
+      };
+      const stored = field.secret && Boolean(value || configured.has(name));
+      return {
+        label, value: field.secret ? (stored ? `${SECRET_MASK} (configured)` : "Unset") : value || "(not set)",
+        configured: stored, onEdit: () => openField(name),
+      };
     });
     return (
-      <>
-        <MenuEditorList {...pane} title={title} rows={[...rows, "Save client", "Cancel"]}
-          height={Math.max(1, Math.min(rows.length + 2, height - 11))}
-          selected={selected} onSelectionChange={setSelected} actionStart={rows.length}
-          onActivate={index => {
-            if (index === rows.length) save();
-            else if (index === rows.length + 1) onCancel();
-            else if (entries[index]) openField(entries[index][0]);
-          }} />
-        <text fg={colors.text.muted}>Reload or restart a registered client to apply.</text>
-        {Object.entries(errors).map(([name, message]) => <text key={name} fg={colors.status.error}>{message}</text>)}
-        {error ? <text fg={colors.status.error}>{error}</text> : null}
-      </>
+      <ConfigForm {...pane} title={title} fields={rows}
+        selected={selected} onSelectionChange={setSelected} onBack={onCancel}
+        actions={[CANCEL_ACTION, { key: "save", label: "Save client", variant: "primary" }]}
+        onAction={action => action.key === "save" ? save() : onCancel()}
+        error={error || errors[entries[selected]?.[0] ?? ""] || Object.values(errors)[0]}
+        note={rows.length ? "Reload or restart a registered client to apply." : "No configuration fields declared."} />
     );
   }
 

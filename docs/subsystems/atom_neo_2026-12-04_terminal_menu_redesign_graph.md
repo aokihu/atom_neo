@@ -16,6 +16,7 @@ flowchart TD
     Configure --> Menu
     Backup --> Menu
     Menu --> Frame["共用页面骨架 · 标题、路径、底栏"]
+    Menu --> Status["ServiceStatus · 分隔线下方"]
     Gateway --> Frame
     Menu --> Select["menu-select.tsx · 选择与激活"]
     Gateway --> Select

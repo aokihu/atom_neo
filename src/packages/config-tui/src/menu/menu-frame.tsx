@@ -105,6 +105,16 @@ function MenuPreviewPane({ preview, width }: { preview: MenuPreview; width: numb
 
 type MenuChrome = { version?: string; breadcrumb?: string; workspace?: string };
 const MenuChromeContext = createContext<MenuChrome>({});
+const PaneHintContext = createContext<((hint?: string) => void) | undefined>(undefined);
+
+export function usePaneHint(hint?: string) {
+  const setHint = useContext(PaneHintContext);
+  useEffect(() => {
+    if (hint === undefined || !setHint) return;
+    setHint(hint);
+    return () => setHint(undefined);
+  }, [hint, setHint]);
+}
 
 export function MenuChromeProvider({ version, breadcrumb, workspace, children }: MenuChrome & { children: ReactNode }) {
   return <MenuChromeContext.Provider value={{ version, breadcrumb, workspace }}>{children}</MenuChromeContext.Provider>;
@@ -176,7 +186,7 @@ export function MenuPage({ title, workspace, breadcrumb, hint, children, height 
 export function MenuScreen({
   title, workspace, gateway, core, items, onSelect, onBack, onDelete, onSelectionChange, hint,
   error, notice, suspended = false, preview, breadcrumb, initialSelection = 0, selectedIndex,
-  paneFocused = false, renderPane, onEnterPane, mouseNavigation = false, statusInPane = false,
+  paneFocused = false, renderPane, onEnterPane, mouseNavigation = false,
   height: pageHeight = MENU_HEIGHT, navTitle, children,
 }: {
   title: string;
@@ -185,7 +195,7 @@ export function MenuScreen({
   core?: ServiceState;
   items: MenuItem[];
   onSelect: (key: string) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onDelete?: () => void;
   onSelectionChange?: (index: number) => void;
   hint: string;
@@ -200,7 +210,6 @@ export function MenuScreen({
   renderPane?: (item: MenuItem, width: number) => ReactNode;
   onEnterPane?: (key: string) => void;
   mouseNavigation?: boolean;
-  statusInPane?: boolean;
   height?: number;
   navTitle?: string;
   children?: ReactNode;
@@ -208,6 +217,7 @@ export function MenuScreen({
   const { colors } = useTheme();
   const { width, height } = useTerminalDimensions();
   const [selected, setSelected] = useState(initialSelection);
+  const [paneHint, setPaneHint] = useState<string>();
   const bounded = Math.max(0, Math.min(selectedIndex ?? selected, items.length - 1));
   const split = width >= SPLIT_MIN_WIDTH;
   const contentWidth = menuContentWidth(width);
@@ -252,8 +262,8 @@ export function MenuScreen({
 
   return (
     <MenuPage title={title} workspace={workspace} breadcrumb={breadcrumb} height={pageHeight}
-      interactive={!suspended} onClose={onBack} hint={hint}>
-      {!statusInPane || !split ? <ServiceStatus gateway={gateway} core={core} /> : null}
+      interactive={!suspended} onClose={onBack} hint={paneFocused && paneHint ? paneHint : hint}>
+      <ServiceStatus gateway={gateway} core={core} />
       {error ? <text fg={colors.status.error} wrapMode="word" flexShrink={0}>{error}</text> : null}
       {notice ? <text fg={colors.status.success} wrapMode="none" truncate flexShrink={0}>{notice}</text> : null}
       {children}
@@ -284,15 +294,9 @@ export function MenuScreen({
         {split || paneFocused ? (
           <box flexGrow={1} flexDirection="column" minWidth={0} minHeight={0}
             border={split ? ["left"] : undefined} borderColor={split ? colors.border.default : undefined} paddingLeft={split ? 2 : 0}>
-            {customPane ?? (
+            {customPane ? <PaneHintContext.Provider value={setPaneHint}>{customPane}</PaneHintContext.Provider> : (
               <MenuScroll flexGrow={1}>
                 {selectedPreview ? <MenuPreviewPane preview={selectedPreview} width={previewWidth} /> : null}
-                {statusInPane && split ? (
-                  <box marginTop={2} flexDirection="column">
-                    <text fg={colors.text.bright}>Service status</text>
-                    <ServiceStatus gateway={gateway} core={core} />
-                  </box>
-                ) : null}
               </MenuScroll>
             )}
           </box>

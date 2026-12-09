@@ -5,8 +5,8 @@ import { useTheme } from "@atom-neo/tui-kit";
 import { DEFAULT_DECISION_MODES } from "../wizard-logic";
 import { useMenuChrome } from "../menu/menu-frame";
 import type { DecisionModes, WizardState } from "../wizard-logic";
-import { MenuEditorList } from "../menu/menu-editor-list";
 import type { EditorPane } from "../menu/menu-editor-list";
+import { APPLY_ACTION, CANCEL_ACTION, ConfigForm } from "./ConfigForm";
 
 type DecisionSettings = DecisionModes & { fast?: string };
 
@@ -63,17 +63,25 @@ export function DecisionsModal({ state, modelIds, onSubmit, onProviders, onBack,
 
   const explanation = "Jev modes use LLM simulation when Jev is unavailable.";
   if (pane) return (
-    <>
-      <MenuEditorList {...pane} title="Decisions"
-        rows={[...rows.map(({ label, value }) => `${label}: ${value}`), "Apply", "Providers ›"]}
-        selected={selected} onSelectionChange={setSelected} actionStart={rows.length}
-        onActivate={index => {
-          if (index === rows.length) onSubmit(draft);
-          else if (index === rows.length + 1) onProviders(draft);
-          else cycle(index);
-        }} />
-      <text fg={colors.text.muted}>{explanation}</text>
-    </>
+    <ConfigForm {...pane} title="Decisions" note={explanation}
+      fields={[
+        { label: "Fast model", value: draft.fast ?? "", display: draft.fast ?? "Use Basic",
+          choices: [{ value: "", label: "Use Basic" }, ...modelIds.map(value => ({ value }))],
+          onChoose: value => setDraft(previous => ({ ...previous, fast: value || undefined })) },
+        ...MODE_ROWS.map(({ key, label, alternative }) => ({
+          label, value: draft[key],
+          choices: [{ value: "jev", label: "Jev" }, { value: alternative, label: alternative === "legacy" ? "Legacy" : "Rules" }],
+          display: draft[key] === "jev" ? "Jev" : alternative === "legacy" ? "Legacy" : "Rules",
+          onChoose: (value: string) => setDraft(previous => ({ ...previous, [key]: value === "jev" ? "jev" : alternative })),
+        })),
+      ]}
+      selected={selected} onSelectionChange={setSelected} onBack={onBack}
+      actions={[{ key: "providers", label: "Providers ›" }, CANCEL_ACTION, APPLY_ACTION]}
+      onAction={action => {
+        if (action.key === "apply") onSubmit(draft);
+        else if (action.key === "providers") onProviders(draft);
+        else onBack();
+      }} />
   );
 
   return (

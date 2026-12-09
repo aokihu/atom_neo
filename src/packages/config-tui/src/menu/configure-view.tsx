@@ -111,7 +111,6 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
   };
   useKeyboard((event) => {
     if (suspended || event.ctrl || event.meta) return;
-    if (editing && event.name === "left") closePane();
     if (!editing && event.name.toLowerCase() === "w") onWorkspaceRequested();
   });
 
@@ -163,13 +162,15 @@ export function ConfigureView({ ui, dispatch, workspace, gateway, core, suspende
             onSubmit={theme => dispatch({ type: "theme-submit", theme })} onBack={closePane} />
         );
       }}
-      onEnterPane={key => { if (isInline(key)) dispatch({ type: "menu-select", key }); }}
+      onEnterPane={key => {
+        if (isInline(key) || key === "providers" || key === "gateway") dispatch({ type: "menu-select", key });
+      }}
       onSelect={(key) => {
         if (key === "back") onBackRequested();
         else if (key === "save") onSave();
         else dispatch({ type: "menu-select", key: key as WizardMenuKey });
       }}
-      onBack={editing ? closePane : onBackRequested}
+      onBack={editing ? undefined : onBackRequested}
       hint={editing ? ui.view.kind === "theme" ? "↑/↓ preview · Enter apply · Esc menu"
         : "↑/↓ fields · Enter change · Tab actions · Esc menu" : "↑/↓ move · Enter open · W workspace · Esc back"}
       notice={notice}

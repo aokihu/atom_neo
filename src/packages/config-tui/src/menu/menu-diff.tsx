@@ -6,11 +6,12 @@ import { MENU_READER_HEIGHT, MenuPage } from "./menu-frame";
 import { MenuScroll } from "./menu-scroll";
 
 /** Modal that reviews a unified diff before committing a write. */
-export function MenuDiffConfirm({ title, workspace, diff, confirmLabel, message = "Review changes before writing.", error, busy = false, busyLabel, onConfirm, onCancel }: {
+export function MenuDiffConfirm({ title, workspace, diff, confirmLabel, heading, message = "Review changes before writing.", error, busy = false, busyLabel, onConfirm, onCancel }: {
   title: string;
   workspace?: string;
   diff: string;
   confirmLabel: string;
+  heading?: string;
   message?: string;
   error?: string;
   busy?: boolean;
@@ -50,6 +51,7 @@ export function MenuDiffConfirm({ title, workspace, diff, confirmLabel, message 
       hint="C copy · Tab/←/→ · Enter · Esc"
     >
       <box flexDirection="column" flexGrow={1} minHeight={0}>
+        {heading ? <text fg={colors.text.bright} flexShrink={0}>{heading}</text> : null}
         <text fg={colors.text.muted} flexShrink={0}>{message}</text>
         {error ? <text fg={colors.status.error} flexShrink={0}>{error}</text> : null}
         {copyNotice ? <text fg={colors.text.secondary} flexShrink={0}>{copyNotice}</text> : null}

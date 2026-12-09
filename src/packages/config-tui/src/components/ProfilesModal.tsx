@@ -3,8 +3,8 @@ import { Modal } from "../modal";
 import type { ModalAction } from "../modal";
 import { SelectableRow, useTheme } from "@atom-neo/tui-kit";
 import { useMenuChrome } from "../menu/menu-frame";
-import { MenuEditorList } from "../menu/menu-editor-list";
 import type { EditorPane } from "../menu/menu-editor-list";
+import { APPLY_ACTION, CANCEL_ACTION, ConfigForm } from "./ConfigForm";
 
 const LEVELS = ["advanced", "balanced", "basic"] as const;
 
@@ -44,10 +44,17 @@ export function ProfilesModal({ profiles, modelIds, onSubmit, onBack, pane }: {
   };
 
   if (pane) return (
-    <MenuEditorList {...pane} title="Model Profiles"
-      rows={[...LEVELS.map(level => `${LEVEL_LABELS[level].split(" (")[0]}: ${draft[level]}`), "Apply"]}
-      selected={levelIndex} onSelectionChange={setLevelIndex} actionStart={LEVELS.length}
-      onActivate={index => index === LEVELS.length ? onSubmit(draft) : cycle(index)} />
+    <ConfigForm {...pane} title="Model Profiles" labelColumns={10}
+      fields={LEVELS.map(level => ({
+        label: LEVEL_LABELS[level].split(" (")[0]!,
+        value: draft[level],
+        display: modelIds.length && !modelIds.includes(draft[level]) ? `${draft[level]} (unavailable)` : undefined,
+        choices: modelIds.map(value => ({ value })),
+        onChoose: value => setDraft(previous => ({ ...previous, [level]: value })),
+      }))}
+      note={modelIds.length ? undefined : "Add an LLM model in Providers to choose a model."}
+      selected={levelIndex} onSelectionChange={setLevelIndex} onBack={onBack}
+      actions={[CANCEL_ACTION, APPLY_ACTION]} onAction={action => action.key === "apply" ? onSubmit(draft) : onBack()} />
   );
 
   return (
