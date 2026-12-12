@@ -69,6 +69,25 @@ describe("config handlers", () => {
     expect(await res.json()).toEqual({ tui: { theme: "edex" } });
   });
 
+  test("configuration responses redact inline keys and preserve environment references", async () => {
+    const appConfig = {
+      providers: {
+        deepseek: { apiKeyEnv: "sk-inline-secret", models: ["deepseek-chat"] },
+        openai: { apiKeyEnv: "$OPENAI_API_KEY", models: ["gpt-4o"] },
+        local: { apiKeyEnv: "", models: ["local"] },
+      },
+    };
+    const runtime = { appConfig, updateRuntimeConfig: () => appConfig, resetRuntimeConfig: () => appConfig };
+    const patch = await configPatchHandler(runtime, req({}, "{}"));
+    for (const response of [configGetHandler(runtime), patch, configResetHandler(runtime)]) {
+      expect(await response.json()).toEqual({ providers: {
+        ...appConfig.providers,
+        deepseek: { apiKeyEnv: "[redacted]", models: ["deepseek-chat"] },
+      } });
+    }
+    expect(appConfig.providers.deepseek.apiKeyEnv).toBe("sk-inline-secret");
+  });
+
   test("PATCH applies a valid patch", async () => {
     const runtime = makeRuntime();
     const res = await configPatchHandler(runtime, req({ "content-type": "application/json" }, JSON.stringify({ tui: { theme: "dracula" } })));

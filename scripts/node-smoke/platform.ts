@@ -67,7 +67,7 @@ function checkConfigAndEnv(root: string): void {
       providers: {
         local: {
           protocol: "openai-compatible",
-          apiKeyEnv: "ATOM_NODE_SMOKE_KEY",
+          apiKeyEnv: "$ATOM_NODE_SMOKE_KEY",
           models: ["review-model", "review-model-fast"],
           baseUrl: "http://127.0.0.1:9/v1",
         },

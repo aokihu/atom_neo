@@ -4,7 +4,9 @@ import {
   DEFAULT_THEME,
   PROVIDER_PROTOCOLS,
   isThemeName,
+  parseApiKeyEnv,
   parseEnv,
+  resolveProviderApiKey,
 } from "@atom-neo/shared";
 import type { DecisionModes, ProviderProtocol, ThinkingMode } from "@atom-neo/shared";
 import { initialState, viewOf } from "./wizard-state";
@@ -47,14 +49,14 @@ export function buildInitialState(mode: WizardMode, sandboxPath: string): Wizard
   const providersMap = (config.providers ?? {}) as Record<string, Record<string, any>>;
   const editedProviders: Record<string, ProviderEdit> = {};
   for (const [id, p] of Object.entries(providersMap)) {
-    const apiKeyEnv = typeof p?.apiKeyEnv === "string" ? p.apiKeyEnv : "";
+    const apiKeySetting = typeof p?.apiKeyEnv === "string" ? p.apiKeyEnv : "";
     editedProviders[id] = {
       ...(p?.type === "jev" || p?.type === "llm" ? { type: p.type } : {}),
       ...(typeof p?.protocol === "string" && (PROVIDER_PROTOCOLS as readonly string[]).includes(p.protocol)
         ? { protocol: p.protocol as ProviderProtocol }
         : {}),
-      apiKeyEnv,
-      apiKey: envKeys[apiKeyEnv] ?? "",
+      apiKeyEnv: parseApiKeyEnv(apiKeySetting) ?? "",
+      apiKey: resolveProviderApiKey(apiKeySetting, envKeys),
       models: Array.isArray(p?.models) ? p.models : [],
       baseUrl: typeof p?.baseUrl === "string" ? p.baseUrl : undefined,
       thinking: (["enabled", "disabled", "adaptive"] as ThinkingMode[]).includes(p?.thinking) ? p.thinking : "disabled",

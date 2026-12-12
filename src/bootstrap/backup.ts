@@ -155,10 +155,9 @@ export function planImport(request: ImportRequest): ImportPlan {
 
 export function applyImport(plan: ImportPlan): ImportResult {
   mkdirSync(plan.sandbox, { recursive: true });
-  const configMode = plan.configExists ? statSync(plan.configPath).mode & 0o777 : 0o644;
   const configBackup = backupFile(plan.configPath);
   const envBackup = plan.envContent === undefined ? undefined : backupFile(plan.envPath);
-  writeFileAtomic(plan.configPath, plan.configContent, { mode: configMode });
+  writeFileAtomic(plan.configPath, plan.configContent, { mode: 0o600 });
   if (plan.envContent !== undefined) writeFileAtomic(plan.envPath, plan.envContent, { mode: 0o600 });
   return {
     configPath: plan.configPath,

@@ -463,7 +463,7 @@ test("Provider Apply preserves credentials in the draft until Configure Save", a
   const configPath = join(sandbox, "config.json");
   const envPath = join(sandbox, ".env");
   const config = JSON.stringify({ version: 2, providers: {
-    deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["local"] },
+    deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["local"] },
   } });
   writeFileSync(configPath, config);
   writeFileSync(envPath, "DEEPSEEK_API_KEY=previous-test-value\n");
@@ -525,8 +525,8 @@ test("Provider removal checks references and persists with Configure Save", asyn
   const env = join(sandbox, ".env");
   const original = JSON.stringify({
     providers: {
-      deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["chat"] },
-      openai: { apiKeyEnv: "OPENAI_API_KEY", models: ["other"] },
+      deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["chat"] },
+      openai: { apiKeyEnv: "$OPENAI_API_KEY", models: ["other"] },
     },
     providerProfiles: { advanced: "deepseek/chat", balanced: "openai/other", basic: "openai/other" },
   });
@@ -563,7 +563,7 @@ test("Configure edits Model Profiles and Decisions in the right pane", async () 
   tempDirs.push(sandbox);
   const configPath = join(sandbox, "config.json");
   const config = JSON.stringify({ version: 2, providers: {
-    deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["local-a", "local-b"] },
+    deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["local-a", "local-b"] },
   }, providerProfiles: { advanced: "deepseek/local-a", balanced: "deepseek/local-a", basic: "deepseek/local-a", fast: "deepseek/local-a" } });
   writeFileSync(configPath, config);
   const app = await mount({ sandbox, initialRoute: "configure" });

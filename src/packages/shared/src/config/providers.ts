@@ -71,6 +71,20 @@ export function inferProviderProtocol(
   return "openai-compatible";
 }
 
+export const parseApiKeyEnv = (value: string): string | undefined =>
+  value.startsWith("$") ? value.slice(1) : undefined;
+
+export const resolveProviderApiKey = (value: string, env: Readonly<Record<string, string | undefined>>): string => {
+  const name = parseApiKeyEnv(value);
+  if (name === undefined) return value;
+  return name && Object.hasOwn(env, name) ? env[name] ?? "" : "";
+};
+
+export const redactProviderApiKey = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  return value && parseApiKeyEnv(value) === undefined ? "[redacted]" : value;
+};
+
 export const DEFAULT_PROFILES = {
   advanced: "deepseek/deepseek-v4-flash",
   balanced: "deepseek/deepseek-v4-flash",

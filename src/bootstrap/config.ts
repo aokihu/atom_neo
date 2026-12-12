@@ -74,7 +74,7 @@ function loadUserConfig(sandboxPath: string, strict = false): AppConfig {
   if (!existsSync(configPath)) {
     if (strict) throw new Error(`config.json not found: ${configPath}`);
     const defaults = ConfigSchema.parse({});
-    writeFileAtomic(configPath, JSON.stringify(defaults, null, 2));
+    writeFileAtomic(configPath, JSON.stringify(defaults, null, 2), { mode: 0o600 });
     return defaults;
   }
   let raw: unknown;
@@ -129,7 +129,7 @@ export function loadRuntimeConfig(sandboxPath: string, strict = false): RuntimeC
 }
 
 export function saveRuntimeConfig(sandboxPath: string, overlay: RuntimeConfig): void {
-  writeFileAtomic(runtimeConfigPath(sandboxPath), JSON.stringify(overlay, null, 2));
+  writeFileAtomic(runtimeConfigPath(sandboxPath), JSON.stringify(overlay, null, 2), { mode: 0o600 });
 }
 
 export function deleteRuntimeConfig(sandboxPath: string): void {

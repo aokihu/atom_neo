@@ -70,7 +70,11 @@ export function ProviderEditor({ pending, width, removal, onApply, onCancel, foc
       return;
     }
     if (pending.isNew && !localOllama && !edit.apiKey) { setError("API Key is required"); return; }
-    if (edit.apiKey && !edit.apiKeyEnv) { setError("Environment variable is required"); return; }
+    const hasInlineKey = !pending.edit.apiKeyEnv && Boolean(pending.edit.apiKey);
+    if (edit.apiKey && !edit.apiKeyEnv && (!hasInlineKey || edit.apiKey.startsWith("$"))) {
+      setError("Environment variable is required");
+      return;
+    }
     if (!onApply({ ...pending, edit })) setError("Keep at least one LLM for the conversation profiles");
   }
 

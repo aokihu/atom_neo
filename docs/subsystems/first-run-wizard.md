@@ -170,7 +170,7 @@ ProjectModal 在 config 模式跳过（不重写 AGENTS.md）。
 |------|------|
 | provider 列表 | `config.providers` 的 keys（为空时展示 deepseek/openai/custom） |
 | type / models / baseUrl / thinking / contextLimit | `config.providers[x]` 对应字段，缺省类型为 `llm` |
-| apiKey | `.env` 中 `providers[x].apiKeyEnv` 对应行 |
+| apiKey | `$VAR` 从 `.env` 的 `VAR` 行预填，其余字符串预填到遮罩密钥字段 |
 | profiles | `config.providerProfiles` |
 | decision modes | `config.decisionMode`，缺省为 `legacy / legacy / jev` |
 | theme | `config.tui.theme` |
@@ -191,7 +191,7 @@ ProjectModal 在 config 模式跳过（不重写 AGENTS.md）。
 | 对象 | first-run | config |
 |------|-----------|--------|
 | config.json | 合并，按 provider 合并写入 | 按 provider 合并（保留其他 provider 与未编辑字段）+ 更新 `gateway.port`（clients 保留） |
-| .env | 新增/替换 `apiKeyEnv` 行 | 同左；删除 provider 时保留旧 key 不误删 |
+| .env | 新增或替换配置中 `$VAR` 对应的 `VAR` 行 | 同左。删除 provider 时保留原有变量 |
 | AGENTS.md | 有项目描述则写入 | 不写入 |
 | .atom/installed | 写入 | 不写入 |
 | .atom/runtime-config.json | 不触碰 | 不触碰（运行时 overlay 保持独立） |
@@ -211,7 +211,7 @@ Providers 选择/新增 provider
        └─ 中途 Esc 取消 → 丢弃 pending（原子回滚），editedProviders 与 .env 均不变
 ```
 
-**提交层双保险**（`commit`）：`models` 为空的 edit 直接跳过；`apiKeyEnv` 为空时写入 `""` 而非 `undefined`（避免 JSON 序列化丢字段）。
+`commit` 跳过 `models` 为空的编辑。配置中的 `apiKeyEnv` 保存为 `$VAR` 引用、已有内联密钥的值或表示无密钥的空字符串。
 
 **加载层恢复**（`bootstrap/config.ts`）：config.json 中历史遗留的无效 provider 条目会被丢弃、其余配置保留，而非整体回退默认值。
 

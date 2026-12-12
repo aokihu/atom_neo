@@ -39,7 +39,7 @@ function buildProviderEntry(prev: Record<string, any> | undefined, edit: Provide
     ...(prev ?? {}),
     ...(edit.type ? { type: edit.type } : {}),
     ...(edit.protocol ? { protocol: edit.protocol } : {}),
-    apiKeyEnv: edit.apiKeyEnv || prev?.apiKeyEnv || "",
+    apiKeyEnv: edit.apiKeyEnv ? `$${edit.apiKeyEnv}` : edit.apiKey,
     models: edit.models,
     ...(edit.baseUrl ? { baseUrl: edit.baseUrl } : {}),
     thinking: edit.thinking,

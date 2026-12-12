@@ -7,7 +7,7 @@ test("diffs theme, profiles, provider fields and gateway/transport scalars", () 
     providerProfiles: { advanced: "a", balanced: "b" },
     providers: {
       deepseek: {
-        apiKeyEnv: "DEEPSEEK_API_KEY",
+        apiKeyEnv: "sk-inline-secret",
         apiKey: "sk-secret-value",
         models: ["deepseek-chat"],
         thinking: "disabled",
@@ -31,7 +31,7 @@ test("diffs theme, profiles, provider fields and gateway/transport scalars", () 
         thinking: "enabled",
         baseUrl: "https://user:pass@new.example/path?token=new-secret#frag",
         contextLimit: 128000,
-        apiKeyEnv: "DEEPSEEK_API_KEY",
+        apiKeyEnv: "$DEEPSEEK_API_KEY",
       },
     },
     gateway: {
@@ -57,7 +57,9 @@ test("diffs theme, profiles, provider fields and gateway/transport scalars", () 
   expect(diff).toContain('+providers.deepseek.thinking: "enabled"');
   expect(diff).toContain('+providers.deepseek.baseUrl: "https://new.example/path"');
   expect(diff).toContain("+providers.deepseek.contextLimit: 128000");
-  expect(diff).toContain('providers.deepseek.apiKeyEnv: "DEEPSEEK_API_KEY"');
+  expect(diff).toContain('-providers.deepseek.apiKeyEnv: "[redacted]"');
+  expect(diff).toContain('+providers.deepseek.apiKeyEnv: "$DEEPSEEK_API_KEY"');
+  expect(diff).not.toContain("sk-inline-secret");
   expect(diff).toContain("+gateway.port: 3100");
   expect(diff).toContain('+gateway.clients.bot.source: "telegram-bot@0.1.0"');
   expect(diff).toContain('+gateway.clients.bot.stdio: "ignore"');

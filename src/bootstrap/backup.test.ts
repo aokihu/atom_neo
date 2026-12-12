@@ -10,7 +10,7 @@ import { parseArguments } from "./cli";
 import { decodeBackup, encodeBackup } from "./backup-format";
 
 const folders: string[] = [];
-const validConfig = `${JSON.stringify({ version: 2, providers: { deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["deepseek-v4"] } } }, null, 2)}\n`;
+const validConfig = `${JSON.stringify({ version: 2, providers: { deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["deepseek-v4"] } } }, null, 2)}\n`;
 
 function makeDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "atom-backup-"));
@@ -100,6 +100,7 @@ describe("planImport and applyImport", () => {
     expect(result.envBackup).toBeDefined();
     expect(readFileSync(join(sandbox, ".env"), "utf8")).toBe("LOCAL=keep\nDEEPSEEK_API_KEY=new\n# comment\nOPENAI_API_KEY=sk-new\n");
     expect(statSync(join(sandbox, ".env")).mode & 0o777).toBe(0o600);
+    expect(statSync(join(sandbox, "config.json")).mode & 0o777).toBe(0o600);
     expect(readdirSync(sandbox).filter(name => name.includes(".bak.")).length).toBe(2);
   });
 

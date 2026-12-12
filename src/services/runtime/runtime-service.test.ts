@@ -29,7 +29,7 @@ afterEach(() => {
 function makeRuntime(sandbox: string): RuntimeService {
   const userConfig = ConfigSchema.parse({
     providers: {
-      deepseek: { apiKeyEnv: TEST_KEY_ENV, models: ["deepseek-v4-flash", "deepseek-v4-pro"] },
+      deepseek: { apiKeyEnv: `$${TEST_KEY_ENV}`, models: ["deepseek-v4-flash", "deepseek-v4-pro"] },
     },
   });
   return new RuntimeService({
@@ -106,7 +106,7 @@ describe("RuntimeService runtime config", () => {
   test("thinking overlay takes effect immediately and survives reload", async () => {
     const sandbox = makeSandbox();
     const userConfig = ConfigSchema.parse({ providers: {
-      deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["deepseek-flash"], thinking: "disabled" },
+      deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["deepseek-flash"], thinking: "disabled" },
     } });
     await Bun.write(join(sandbox, "config.json"), JSON.stringify(userConfig));
     const runtime = new RuntimeService({ mode: "core", port: 3100, host: "127.0.0.1", sandbox,
@@ -125,12 +125,24 @@ describe("RuntimeService runtime config", () => {
     const runtime = makeRuntime(makeSandbox());
     runtime.updateRuntimeConfig({
       providerProfiles: { fast: "openrouter-jev/typesafe/jev-1.13" },
-      providers: { "openrouter-jev": { type: "jev", apiKeyEnv: "ATOM_TEST_MISSING_JEV_KEY", models: ["typesafe/jev-1.13"], baseUrl: "https://openrouter.ai/api/alpha/decisions" } },
+      providers: { "openrouter-jev": { type: "jev", apiKeyEnv: "$ATOM_TEST_MISSING_JEV_KEY", models: ["typesafe/jev-1.13"], baseUrl: "https://openrouter.ai/api/alpha/decisions" } },
       decisionMode: { prediction: "jev", postConversation: "jev" },
     });
     expect(runtime.getResolvedModel("fast")).toMatchObject({ provider: "openrouter-jev", model: "typesafe/jev-1.13", type: "jev", apiKey: "" });
     expect(runtime.getResolvedModel("basic")).toMatchObject({ type: "llm", apiKey: "sk-test" });
     expect(runtime.appConfig.decisionMode).toEqual({ prediction: "jev", postConversation: "jev", continuation: "jev" });
+  });
+
+  test("only treats a leading dollar as an environment variable reference", () => {
+    const runtime = makeRuntime(makeSandbox());
+    expect(runtime.getResolvedModel().apiKey).toBe("sk-test");
+
+    for (const value of [TEST_KEY_ENV, "sk-inline$key", ""]) {
+      runtime.updateRuntimeConfig({ providers: { deepseek: { apiKeyEnv: value } } });
+      expect(runtime.getResolvedModel().apiKey).toBe(value);
+    }
+    runtime.updateRuntimeConfig({ providers: { deepseek: { apiKeyEnv: "$" } } });
+    expect(runtime.getResolvedModel().apiKey).toBe("");
   });
 
   test("resolves protocol/options and never borrows another provider's key", () => {
@@ -143,17 +155,17 @@ describe("RuntimeService runtime config", () => {
       },
       providers: {
         openai: {
-          apiKeyEnv: OPENAI_KEY_ENV,
+          apiKeyEnv: `$${OPENAI_KEY_ENV}`,
           models: ["gpt-4o"],
           options: { openai: { reasoningEffort: "low" } },
         },
         anthropic: {
-          apiKeyEnv: "ATOM_TEST_MISSING_ANTHROPIC_KEY",
+          apiKeyEnv: "$ATOM_TEST_MISSING_ANTHROPIC_KEY",
           models: ["claude-sonnet"],
         },
         custom: {
           protocol: "openai-compatible",
-          apiKeyEnv: "ATOM_TEST_MISSING_CUSTOM_KEY",
+          apiKeyEnv: "$ATOM_TEST_MISSING_CUSTOM_KEY",
           models: ["model-a"],
           baseUrl: "https://example.test/v1",
         },

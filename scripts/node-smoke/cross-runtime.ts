@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     await writeFile(join(sandbox, "config.json"), JSON.stringify({
       version: 2,
       providerProfiles: { advanced: "deepseek/local", balanced: "deepseek/local", basic: "deepseek/local" },
-      providers: { deepseek: { apiKeyEnv: "ATOM_CROSS_KEY", models: ["local"] } },
+      providers: { deepseek: { apiKeyEnv: "$ATOM_CROSS_KEY", models: ["local"] } },
       conversation: { maxSteps: 1, maxChainDepth: 1 },
     }));
 

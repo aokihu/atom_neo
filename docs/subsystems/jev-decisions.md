@@ -19,10 +19,10 @@
     "fast": "openrouter-jev/typesafe/jev-1.13"
   },
   "providers": {
-    "deepseek": { "type": "llm", "apiKeyEnv": "DEEPSEEK_API_KEY", "models": ["deepseek-v4-flash"] },
+    "deepseek": { "type": "llm", "apiKeyEnv": "$DEEPSEEK_API_KEY", "models": ["deepseek-v4-flash"] },
     "openrouter-jev": {
       "type": "jev",
-      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "apiKeyEnv": "$OPENROUTER_API_KEY",
       "models": ["typesafe/jev-1.13"],
       "baseUrl": "https://openrouter.ai/api/alpha/decisions"
     }

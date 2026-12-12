@@ -26,6 +26,7 @@
 | [atom_neo_2026-11-20_menu_config_visual_unification_code_and_file.md](./subsystems/atom_neo_2026-11-20_menu_config_visual_unification_code_and_file.md) | Menu 与 Config 视觉统一文件与代码（已实施 M1–M5）：路由、MenuScreen 分栏、ConfigureView、WizardApp embedded、测试清单 | 编码前审阅文件影响面 |
 | [atom_neo_2026-11-20_menu_config_visual_unification_graph.md](./subsystems/atom_neo_2026-11-20_menu_config_visual_unification_graph.md) | Menu 与 Config 视觉统一关系图（已实施 M1–M5）：模块依赖、路由状态、启动/保存/Theme 序列、响应式与风险 | 理解改动关系与风险 |
 | [development-setup.md](./overview/development-setup.md) | 开发环境搭建、依赖升级基线 — clone → 安装 → 升级 → 验证 | 第一天 / 升级依赖 |
+| [AI SDK 7 更新与升级评估](./overview/atom_neo_2026-12-11_ai_sdk_7_plan.md) · [文件与验证步骤](./overview/atom_neo_2026-12-11_ai_sdk_7_code_and_file.md) · [调用关系图](./overview/atom_neo_2026-12-11_ai_sdk_7_graph.md) | 7.0.169 与 7.1.4 对照，MCP stdio、工具消息校验、首输出观测及分阶段验收 | 审阅候选升级与 Core 改进 |
 
 ## 开发规范（编码时必查）
 
@@ -47,6 +48,7 @@
 | [memory-service.md](./subsystems/memory-service.md) | 记忆图 Schema、API、遍历算法 | 实现 Memory |
 | [network-service.md](./subsystems/network-service.md) | 同进程网络 Service、WebFetch 子功能与域名调度 | 修改网络能力 |
 | [configuration.md](./subsystems/configuration.md) | 配置加载优先级、双层架构（用户配置 + 运行时 overlay）、TUI 专属调整 API | 添加配置项 |
+| [API Key 环境变量引用计划](./subsystems/atom_neo_2026-12-11_api_key_env_reference_plan.md) · [涉及文件](./subsystems/atom_neo_2026-12-11_api_key_env_reference_code_and_file.md) · [读取与写回流程](./subsystems/atom_neo_2026-12-11_api_key_env_reference_graph.md) | `apiKeyEnv` 按 `$` 前缀区分环境变量引用和密钥原值 | 审阅配置格式变更 |
 | [backup.md](./subsystems/backup.md) | 配置导出/导入 — `.atombak` 归档、gzip、可选 AES-256-GCM、`.env` merge | 备份或迁移 sandbox 配置 |
 | [jev-decisions.md](./subsystems/jev-decisions.md) | Jev 独立调用模块、配置、回退与验收 | 接入结构化决策模型 |
 | [task-execution.md](./core/task-execution.md) | 双队列系统 + TaskEngine 状态机 (queue + runloop 合并) | 理解任务调度/生命周期 |
@@ -98,6 +100,8 @@
 | 文档 | 说明 |
 |------|------|
 | [records/README.md](./records/README.md) | 历史记录目录说明与使用约定 |
+| [文档整合计划](./records/atom_neo_2026-12-09_docs_consolidation_plan.md) · [文件变更](./records/atom_neo_2026-12-09_docs_consolidation_code_and_file.md) · [目录与引用关系](./records/atom_neo_2026-12-09_docs_consolidation_graph.md) | 设计图入库、文档合并与索引简化方案 |
+| [设计遗留文件清理计划](./records/atom_neo_2026-12-09_design_artifact_cleanup_plan.md) · [文件清单](./records/atom_neo_2026-12-09_design_artifact_cleanup_code_and_file.md) · [引用关系](./records/atom_neo_2026-12-09_design_artifact_cleanup_graph.md) | TUI 设计图片、验收记录和开发快照的归档范围 |
 | [records/startup-validation.md](./records/startup-validation.md) | 启动模式早期验收记录（常规测试与隔离进程测试） |
 | [records/startup-modes-plan.md](./records/startup-modes-plan.md) | 启动模式、TUI attach 与 Client 控制的实施计划 |
 | [records/context-snapshot-cache-plan.md](./records/context-snapshot-cache-plan.md) | Context 缓存方案与 Token 小样本实验 |

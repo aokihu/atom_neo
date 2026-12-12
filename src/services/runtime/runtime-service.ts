@@ -1,4 +1,4 @@
-import { inferProviderProtocol } from "@atom-neo/shared";
+import { inferProviderProtocol, resolveProviderApiKey } from "@atom-neo/shared";
 import type { ProfileLevel, ResolvedModel } from "@atom-neo/shared";
 import type { Mode } from "../base/types";
 import {
@@ -88,11 +88,8 @@ export class RuntimeService {
     const model = sepIndex >= 0 ? profileId.slice(sepIndex + 1) : profileId;
 
     const providerConfig = this.#effective.providers?.[provider];
-    const apiKeyEnv = providerConfig?.apiKeyEnv;
     const type = providerConfig?.type ?? "llm";
-    // Only the configured provider's env var is used. Never fall back to
-    // another provider's key (see CR-PRO-06).
-    const apiKey = apiKeyEnv ? process.env[apiKeyEnv] ?? "" : "";
+    const apiKey = resolveProviderApiKey(providerConfig?.apiKeyEnv ?? "", process.env);
 
     return {
       provider,

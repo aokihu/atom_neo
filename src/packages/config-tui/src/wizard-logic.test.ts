@@ -1,5 +1,5 @@
 import { describe, expect, test, afterEach } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -223,8 +223,8 @@ describe("commit (config mode)", () => {
       version: 2,
       customField: { keep: true },
       providers: {
-        deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"], thinking: "disabled" },
-        openai: { apiKeyEnv: "OPENAI_API_KEY", models: ["gpt-4o"], thinking: "enabled" },
+        deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"], thinking: "disabled" },
+        openai: { apiKeyEnv: "$OPENAI_API_KEY", models: ["gpt-4o"], thinking: "enabled" },
       },
       gateway: { port: 3000 },
     }));
@@ -254,13 +254,13 @@ describe("commit (config mode)", () => {
     expect(config.customField).toEqual({ keep: true });
     expect(config.gateway).toEqual({ port: 3000 });
     expect(config.providers.deepseek).toEqual({
-      apiKeyEnv: "DEEPSEEK_API_KEY",
+      apiKeyEnv: "$DEEPSEEK_API_KEY",
       models: ["deepseek-v4-flash", "deepseek-v4-pro"],
       thinking: "enabled",
       contextLimit: 131072,
     });
     expect(config.providers.openai).toEqual({
-      apiKeyEnv: "OPENAI_API_KEY",
+      apiKeyEnv: "$OPENAI_API_KEY",
       models: ["gpt-4o"],
       thinking: "enabled",
     });
@@ -308,7 +308,7 @@ describe("commit (config mode)", () => {
 
     const config = JSON.parse(readFileSync(`${sandbox}/config.json`, "utf-8"));
     expect(config.providers.myapi).toEqual({
-      apiKeyEnv: "MYAPI_API_KEY",
+      apiKeyEnv: "$MYAPI_API_KEY",
       models: ["model-a", "model-b"],
       baseUrl: "https://myapi.example.com/v1",
       thinking: "adaptive",
@@ -318,6 +318,22 @@ describe("commit (config mode)", () => {
     const env = readFileSync(`${sandbox}/.env`, "utf-8");
     expect(env).toContain("EXISTING=keep");
     expect(env).toContain("MYAPI_API_KEY=sk-myapi");
+  });
+
+  test("round-trips inline keys even when they match an environment variable name", () => {
+    const sandbox = makeSandbox();
+    const configPath = `${sandbox}/config.json`;
+    const envPath = `${sandbox}/.env`;
+    const env = "INLINE_KEY=sk-env\n";
+    writeFileSync(configPath, JSON.stringify({ providers: { deepseek: { apiKeyEnv: "INLINE_KEY", models: ["m"] } } }));
+    writeFileSync(envPath, env);
+
+    const state = buildInitialState("config", sandbox);
+    expect(state.editedProviders.deepseek).toMatchObject({ apiKeyEnv: "", apiKey: "INLINE_KEY" });
+
+    commit(sandbox, state);
+    expect(JSON.parse(readFileSync(configPath, "utf-8")).providers.deepseek.apiKeyEnv).toBe("INLINE_KEY");
+    expect(readFileSync(envPath, "utf-8")).toBe(env);
   });
 
   test("does not write AGENTS.md or .atom/installed in config mode", () => {
@@ -331,7 +347,7 @@ describe("commit (config mode)", () => {
   test("removes models deleted from the edited list", () => {
     const sandbox = makeSandbox();
     Bun.write(`${sandbox}/config.json`, JSON.stringify({
-      providers: { deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["m1", "m2", "m3"], thinking: "disabled" } },
+      providers: { deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["m1", "m2", "m3"], thinking: "disabled" } },
     }));
 
     const state = configState({
@@ -348,7 +364,7 @@ describe("commit (config mode)", () => {
   test("skips invalid provider edits (no models) so cancelled edits never corrupt the config", () => {
     const sandbox = makeSandbox();
     Bun.write(`${sandbox}/config.json`, JSON.stringify({
-      providers: { deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["m1"], thinking: "disabled" } },
+      providers: { deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["m1"], thinking: "disabled" } },
     }));
 
     const state = configState({
@@ -429,6 +445,7 @@ describe("commit (first-run mode)", () => {
     expect(existsSync(`${sandbox}/.atom/installed`)).toBe(true);
     const config = JSON.parse(readFileSync(`${sandbox}/config.json`, "utf-8"));
     expect(config.providers.deepseek.thinking).toBe("disabled");
+    expect(config.providers.deepseek.apiKeyEnv).toBe("$DEEPSEEK_API_KEY");
   });
 
   test("does not write AGENTS.md without a project description", () => {
@@ -461,12 +478,12 @@ describe("buildInitialState", () => {
       },
       providers: {
         deepseek: {
-          apiKeyEnv: "DEEPSEEK_API_KEY",
+          apiKeyEnv: "$DEEPSEEK_API_KEY",
           models: ["deepseek-v4-flash", "deepseek-v4-pro"],
           thinking: "enabled",
           contextLimit: 131072,
         },
-        openai: { apiKeyEnv: "OPENAI_API_KEY", models: ["gpt-4o"] },
+        openai: { apiKeyEnv: "$OPENAI_API_KEY", models: ["gpt-4o"] },
       },
       tui: { theme: "dracula" },
     }));
@@ -526,7 +543,7 @@ test("config wizard preserves manually configured Jev profile, type, and decisio
   const sandbox = makeSandbox();
   Bun.write(`${sandbox}/config.json`, JSON.stringify({
     providerProfiles: { advanced: "deepseek/a", balanced: "deepseek/a", basic: "deepseek/a", fast: "decisions/typesafe/jev-1.13" },
-    providers: { decisions: { type: "jev", apiKeyEnv: "OPENROUTER_API_KEY", models: ["typesafe/jev-1.13"], baseUrl: "https://openrouter.ai/api/alpha/decisions" } },
+    providers: { decisions: { type: "jev", apiKeyEnv: "$OPENROUTER_API_KEY", models: ["typesafe/jev-1.13"], baseUrl: "https://openrouter.ai/api/alpha/decisions" } },
     decisionMode: { prediction: "jev", postConversation: "jev" },
   }));
   commit(sandbox, buildInitialState("config", sandbox));

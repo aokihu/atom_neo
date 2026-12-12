@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { resolveProviderApiKey } from "@atom-neo/shared";
 import { callJev } from "../src/packages/core/src/decision/jev-client";
 import { buildAssistantReview } from "../src/packages/core/src/pipelines/post-conversation/elements/collect-input";
 import { buildProgressEvidence, createProgressTrace, getProgressFacts } from "../src/packages/core/src/pipelines/shared/progress-evidence";
@@ -19,7 +20,7 @@ const profile = config.providerProfiles.fast;
 const providerId = profile.slice(0, profile.indexOf("/"));
 const provider = config.providers[providerId];
 const model = profile.slice(profile.indexOf("/") + 1);
-const apiKey = process.env[provider.apiKeyEnv];
+const apiKey = resolveProviderApiKey(provider.apiKeyEnv ?? "", process.env);
 if (!apiKey || provider.type !== "jev") throw new Error("Configured native JEV credentials required");
 const baselineQuestions = replay?.baselineQuestions ?? JSON.parse(readFileSync(join(root, "baseline-questions.json"), "utf8"));
 const visible = (file: string) => replay ? [] : JSON.parse(readFileSync(join(source, file), "utf8")).filter((m: any) => m.role === "assistant" && m.visible !== false);

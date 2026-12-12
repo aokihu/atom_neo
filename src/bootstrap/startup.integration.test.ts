@@ -50,7 +50,7 @@ function sandbox(name: string, gatewayClients: unknown[] = []) {
   writeFileSync(join(path, ".atom/installed"), "");
   writeFileSync(join(path, "config.json"), JSON.stringify({ version: 2,
     providerProfiles: { advanced: "deepseek/local", balanced: "deepseek/local", basic: "deepseek/local" },
-    providers: { deepseek: { apiKeyEnv: "ATOM_TEST_KEY", models: ["local"], baseUrl: `http://127.0.0.1:${model.port}/v1` } },
+    providers: { deepseek: { apiKeyEnv: "$ATOM_TEST_KEY", models: ["local"], baseUrl: `http://127.0.0.1:${model.port}/v1` } },
     conversation: { maxSteps: 1, maxChainDepth: 1 }, gateway: { port: 0, clients: gatewayClients },
   }));
   return path;

@@ -1,7 +1,5 @@
 // @atom-neo/core - Barrel exports
-export { startCore } from "./server";
-export type { CoreDeps, CoreServices, MemoryServiceLike } from "./server";
-
+export { startCore , type CoreDeps, type CoreServices, type MemoryServiceLike} from "./server";
 export { TaskQueue } from "./task-queue";
 export { TaskEngine } from "./task-engine";
 export { createTaskItem, createContinuationTask } from "./task-factory";
@@ -86,8 +84,8 @@ export {
   predictionPipeline,
   registerFollowUpElements,
   followUpPipeline,
+  type ConversationPipelineDeps
 } from "./pipelines";
-export type { ConversationPipelineDeps } from "./pipelines";
 
 // Server
 export { Broadcaster } from "./ws/broadcaster";

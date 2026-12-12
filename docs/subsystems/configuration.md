@@ -27,7 +27,7 @@ $SANDBOX/.atom/runtime-config.json    运行时配置（overlay）
 - 用户在 TUI 中切换模型档位、主题等 → 只写入 `runtime-config.json`，`config.json` 保持不变
 - 重启后 overlay 仍然生效（持久化）；删除 overlay 文件或调用 reset 端点即恢复纯用户配置
 - `config.json` 后续手动修改不会失效 —— overlay 只覆盖被改过的字段
-- **禁止运行时覆盖的字段**：`gateway` 子树（端口/客户端需重启才生效）；密钥本就只存于 `.env`（见 §7）
+- **禁止运行时覆盖的字段**：`gateway` 子树（端口/客户端需重启才生效）
 
 **Gateway Client 配置（2026-11-15，M1/M2 已实施）**：实例配置只接受 `package` / `directory` 二选一，**不再接受旧 `binary` / 实例级 `platform`**；`platform`、入口命令与 cwd 由 Client 根目录的 `manifest.json` 解析。凭据只存 `.env`，实例保存 `field -> ATOM_CLIENT_<ID>_<FIELD>` 引用。Gateway 实例配置（`gateway.clients` 与实例凭据）的唯一写入入口是 shared `config/client-instance.ts`：写入前获取 `.atom/gateway/config.lock`，成功后递增 `.atom/gateway/state.json` 的 `configRevision`，失败或取消恢复原文件；Gateway 只读。其他配置由 `atom config` / MenuApp Configure 的 embedded wizard 写入。M2 已增加本地 pack/install、`packages.json` registry、离线实例配置 API 与首次实例表单；M2.1 为 registry read-modify-write 增加 `.atom/gateway/packages.lock`（5s 有界重试/超时）。`.atom/gateway/config.lock` 当前立即失败并返回 `Gateway config is locked: <path>`，不自动重试；进程崩溃留下的 stale lock 需确认 PID 已退出后手动删除（锁文件写入持有者 PID）。M3a 的 `atom gateway reload` 由 `main.ts` 重新读取 sandbox `config.json`/`.env`、registry 与 manifest 后调用管理接口；Gateway 包不直接读取 sandbox。M3b 的配置 UI 已支持在线实例编辑：字段由 manifest.config 驱动，secret 只显示固定遮罩，空白表示保持已配置值；保存复用 `upsertInstance`，不直接写文件。`atom gateway load --id <id>` 可为同一目录登记不同实例，省略时使用 manifest.id；启动前 resolver 校验 `clientArgs` enum、应用可选非 secret default，并拒绝 secret 进入 `clientArgs`。复审补齐 config-only 闭环：UI 从 `listInstances` 读取未登记实例并与 supervisor 状态按 id 合并，显示 `configured / unregistered`；可编辑 secret 后 register/start，离线也可编辑。`atom gateway list` 同样合并 config 与 supervisor，JSON 区分 `configured/registered/offline`。`atom config gateway` 有 config 时直接打开 Gateway 实例管理；没有 config 时进入 Configure 并提示先配置，不创建文件；`atom config` 打开 Configure 页面；旧的 `--config` flag 已移除。TUI 的 Workspace 修改仅当前进程有效（Home/Configure/Gateway 的 `W`），不持久化，下次启动仍由 `--sandbox`/cwd 决定。G5 官方安装/升级通过 `ATOM_GATEWAY_SOURCE_INDEX` 或 `--source` 读取来源索引；仓库不提供默认生产地址，索引 URL 与 checksum 由发布流程生成。远程索引/归档仅允许 HTTPS，HTTP 只允许 loopback 用于本地测试；发布索引默认按 `id@version/target` 合并。Core runtime overlay 继续拒绝 gateway 子树，端口修改仍需重启。详见 [接入与发行规划](../communication/gateway-client-design.md) 和 [开发计划](../communication/gateway-development-plan.md)。
 
@@ -61,7 +61,7 @@ $SANDBOX/.atom/runtime-config.json    运行时配置（overlay）
     "deepseek": {
       "type": "llm",
       "protocol": "deepseek",
-      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "apiKeyEnv": "$DEEPSEEK_API_KEY",
       "models": ["deepseek-v4-flash", "deepseek-v4-pro"],
       "baseUrl": "https://api.deepseek.com/v1",
       "thinking": "disabled",
@@ -70,19 +70,19 @@ $SANDBOX/.atom/runtime-config.json    运行时配置（overlay）
     "openai": {
       "type": "llm",
       "protocol": "openai",
-      "apiKeyEnv": "OPENAI_API_KEY",
+      "apiKeyEnv": "$OPENAI_API_KEY",
       "models": ["gpt-4o", "gpt-4o-mini", "o4-mini"]
     },
     "volengine": {
       "type": "llm",
       "protocol": "openai-compatible",
-      "apiKeyEnv": "VOLENGINE_API_KEY",
+      "apiKeyEnv": "$VOLENGINE_API_KEY",
       "models": ["model-a"],
       "baseUrl": "https://api.volengine.example/v1"
     },
     "openrouter-jev": {
       "type": "jev",
-      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "apiKeyEnv": "$OPENROUTER_API_KEY",
       "models": ["typesafe/jev-1.13"],
       "baseUrl": "https://openrouter.ai/api/alpha/decisions"
     }
@@ -181,7 +181,7 @@ config.json
        │
        ├─ provider = "deepseek"
        ├─ model   = "deepseek-v4-flash"
-       └─ → providers["deepseek"].apiKeyEnv = "DEEPSEEK_API_KEY"
+       └─ → providers["deepseek"].apiKeyEnv = "$DEEPSEEK_API_KEY"
             → process.env.DEEPSEEK_API_KEY → apiKey
             → providers["deepseek"].baseUrl → baseUrl (optional)
             → inferProviderProtocol("deepseek", providerConfig) → "deepseek"
@@ -215,10 +215,7 @@ const providerOptions = providerOptionsFor(resolved);
 - `openai` / `openai-compatible` → 默认不发送；如需要请显式配置 `providers[id].options`
 - `providers[id].options` 存在时视为已塑形的原始 `providerOptions`，直接透传
 
-**API Key 获取规则**：
-1. 只读取 `providers[provider].apiKeyEnv` 指向的环境变量；
-2. 变量缺失或为空时返回空字符串，调用方按无密钥处理；
-3. **不再回退**到 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` 等其他 Provider 的密钥（CR-PRO-06）。
+`apiKeyEnv` 首字符为 `$` 时，使用其余字符作为变量名查找环境变量。变量缺失或为空时按无密钥处理。首字符为其他字符时，直接使用字符串原值作为当前 Provider 的 API Key。
 
 ---
 
@@ -298,9 +295,9 @@ runtime.resetRuntimeConfig();
 
 | 端点 | 方法 | 说明 |
 |------|------|------|
-| `/api/config` | GET | 返回有效配置（合并后） |
-| `/api/config/runtime` | PATCH | 校验并合并 patch 到 overlay，持久化，返回有效配置 |
-| `/api/config/runtime` | DELETE | 清空 overlay，恢复纯用户配置 |
+| `/api/config` | GET | 返回有效配置（合并后），内联 API Key 脱敏 |
+| `/api/config/runtime` | PATCH | 校验并合并 patch 到 overlay，持久化，返回脱敏后的有效配置 |
+| `/api/config/runtime` | DELETE | 清空 overlay，返回脱敏后的用户配置 |
 
 **PATCH 校验规则**：
 
@@ -318,7 +315,7 @@ DEEPSEEK_API_KEY=sk-xxx
 OPENAI_API_KEY=sk-xxx
 ```
 
-密钥绝不写入 config.json。config.json 中的 `apiKeyEnv` 字段声明读取哪个环境变量。每个 Provider 只读取自己的 `apiKeyEnv`；不同 Provider 之间不共享或回退密钥。
+从 v1.25.2 起，`"apiKeyEnv": "$DEEPSEEK_API_KEY"` 引用上面的环境变量。配置向导将新密钥写入 `.env` 并在 `config.json` 保存 `$VAR` 引用。也可以手动填写 `"apiKeyEnv": "sk-example"`，密钥原文会保存在配置文件中。旧文件中的 `"apiKeyEnv": "DEEPSEEK_API_KEY"` 现在表示字面值 `DEEPSEEK_API_KEY`。若要继续引用环境变量，请在名称前加 `$`。
 
 ## 相关文档
 

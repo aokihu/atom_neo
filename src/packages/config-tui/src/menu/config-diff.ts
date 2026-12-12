@@ -1,3 +1,5 @@
+import { redactProviderApiKey } from "@atom-neo/shared";
+
 export type ConfigDiffInput = {
   before: Record<string, unknown>;
   after: Record<string, unknown>;
@@ -72,7 +74,7 @@ function configLines(config: Record<string, unknown>): string[] {
   if (providers && typeof providers === "object") {
     for (const id of Object.keys(providers).sort()) {
       const provider = providers[id] ?? {};
-      push(lines, `providers.${id}.apiKeyEnv`, provider.apiKeyEnv);
+      push(lines, `providers.${id}.apiKeyEnv`, redactProviderApiKey(provider.apiKeyEnv));
       for (const key of ["type", "protocol", "models", "thinking", "contextLimit"] as const) {
         push(lines, `providers.${id}.${key}`, provider[key]);
       }

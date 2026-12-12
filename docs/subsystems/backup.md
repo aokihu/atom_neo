@@ -62,7 +62,7 @@ backup / import: archive → inspect → password (encrypted only) → env merge
 - 导入：读取归档信封后才决定是否询问密码；未加密归档不出现密码步骤，加密归档必须输入密码。
 - 菜单提供 `.env merge` / `.env replace`；不提供 `--dry-run` / `--force`。选择模式后先显示 `config.json` 白名单字段与 `.env` key 的 unified diff，确认后才写盘。预览会生成 `previewId`；apply 前重新 `planImport` 并比较 config/env 内容，归档或目标 `.env` 在预览后变化时拒绝写入并提示 `Archive or target changed; preview again`。
 - 每次新预览会清空旧 preview，只保留最近一条；取消后再次预览会使旧 id 失效，避免重复预览导致 Map 增长。
-- Diff 只显示 `tui.theme`、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/package id@version 或 directory/stdio）、transport.maxOutputTokens；baseUrl 去掉 username/password/query/hash，`.env` 只显示 key 名，不显示值。Secret 不进入 diff。
+- Diff 只显示 `tui.theme`、providerProfiles、providers 的 apiKeyEnv/models/thinking/baseUrl/contextLimit、decisionMode、gateway.port、gateway.clients（id/package id@version 或 directory/stdio）、transport.maxOutputTokens。`apiKeyEnv` 显示 `$VAR` 引用并遮罩内联密钥，`baseUrl` 去掉 username/password/query/hash，`.env` 只显示变量名。
 - 密码不进入菜单历史、日志或可渲染文本（`frame` 只能看到遮罩）。
 - 取消密码、预览 diff、确认或返回均不写归档、`config.json`、`.env`。
 
@@ -117,7 +117,7 @@ backup / import: archive → inspect → password (encrypted only) → env merge
 
 ## 5. 安全约束
 
-- 归档文件权限固定 `0600`；导入后的 `.env` 权限 `0600`。
+- 归档文件以及导入后的 `config.json` 和 `.env` 的权限均为 `0600`。
 - 无密码导出会打印明文密钥警告；菜单在生成明文归档前要求二次确认。
 - 任何密码错误、认证失败、校验和不匹配、版本不支持，都在写盘前中止。
 - 导入先完成全部校验，再备份现有文件并原子写入（临时文件 + rename）。

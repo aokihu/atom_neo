@@ -20,6 +20,9 @@ export {
   ProviderProfilesSchema,
   ProviderDefinitionSchema,
   inferProviderProtocol,
+  parseApiKeyEnv,
+  resolveProviderApiKey,
+  redactProviderApiKey,
 } from "./providers";
 export type {
   ProviderType,

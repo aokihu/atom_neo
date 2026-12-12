@@ -100,7 +100,7 @@ describe("loadConfig layering", () => {
       version: 2,
       providerProfiles: { advanced: "deepseek/deepseek-v4-pro", balanced: "deepseek/deepseek-v4-flash", basic: "deepseek/deepseek-v4-flash" },
       providers: {
-        deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"], thinking: "enabled" },
+        deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"], thinking: "enabled" },
         broken: { models: [], thinking: "disabled" },
       },
       gateway: { port: 3456, clients: [] },
@@ -119,7 +119,7 @@ describe("loadConfig layering", () => {
     const sandbox = makeSandbox();
     Bun.write(`${sandbox}/config.json`, JSON.stringify({
       version: 2,
-      providers: { deepseek: { apiKeyEnv: "DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"] } },
+      providers: { deepseek: { apiKeyEnv: "$DEEPSEEK_API_KEY", models: ["deepseek-v4-flash"] } },
       gateway: {
         port: 3456,
         clients: [

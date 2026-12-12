@@ -129,7 +129,7 @@ function writeSandbox(sandbox: string): void {
     providers: {
       "pack-smoke": {
         protocol: "openai-compatible",
-        apiKeyEnv: "ATOM_PACK_SMOKE_KEY",
+        apiKeyEnv: "$ATOM_PACK_SMOKE_KEY",
         models: ["pack-model"],
         baseUrl: "http://127.0.0.1:9/v1",
       },
